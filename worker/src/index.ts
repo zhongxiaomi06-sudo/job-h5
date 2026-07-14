@@ -155,7 +155,8 @@ export default {
 
       const total = await env.DB.prepare('SELECT COUNT(*) AS c FROM intentions').first<{ c: number }>()
       const today = await env.DB.prepare('SELECT COUNT(*) AS c FROM intentions WHERE created_at > ?')
-        .bind(Date.now() - 86400_000).first<{ c: number }>()
+        .bind(Date.now() - 86400_000)
+        .first<{ c: number }>()
       const logs = await env.DB.prepare(
         'SELECT type, detail, created_at FROM logs ORDER BY created_at DESC LIMIT 50',
       ).all()

@@ -19,7 +19,9 @@ const list = computed(() =>
 
 function onRefresh() {
   // Mock：本地数据无需请求，仅演示下拉刷新交互
-  setTimeout(() => { refreshing.value = false }, 500)
+  setTimeout(() => {
+    refreshing.value = false
+  }, 500)
 }
 
 function goDetail(id: string) {

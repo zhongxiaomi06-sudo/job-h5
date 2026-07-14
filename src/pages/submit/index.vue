@@ -17,7 +17,8 @@ const favoriteJobs = computed(() =>
   candidate.favorites.map(id => getJob(id)).filter(Boolean),
 )
 
-const contactPattern = /^(1[3-9]\d{9}|[\w-]{2,32})$/
+// 手机号（11 位）或微信号（字母开头 6-20 位）
+const contactPattern = /^(1[3-9]\d{9}|[a-z][\w-]{5,19})$/i
 
 async function onSubmit() {
   if (!favoriteJobs.value.length) {

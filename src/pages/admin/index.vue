@@ -64,7 +64,8 @@ async function loadData() {
 }
 
 async function onLogin() {
-  if (!token.value.trim()) {
+  token.value = token.value.trim()
+  if (!token.value) {
     showToast('请输入管理密码')
     return
   }
