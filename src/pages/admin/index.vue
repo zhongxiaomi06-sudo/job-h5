@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { IntentionRecord, LogRecord } from '@/api/intention'
+import type { AxiosError } from 'axios'
 import { showToast } from 'vant'
 import { fetchIntentions, fetchStats } from '@/api/intention'
 
@@ -43,10 +44,18 @@ async function loadData() {
     authed.value = true
     localStorage.setItem('admin_token', token.value)
   }
-  catch {
-    authed.value = false
-    localStorage.removeItem('admin_token')
-    showToast('密码错误或网络异常')
+  catch (e) {
+    const status = (e as AxiosError).response?.status
+    if (status === 401 || (e as Error).message === 'unauthorized') {
+      // 密码错误：清 token，退回登录
+      authed.value = false
+      localStorage.removeItem('admin_token')
+      showToast('密码错误')
+    }
+    else {
+      // 网络/服务器异常：保留 token 与页面，允许下拉重试
+      showToast('加载失败，请下拉刷新重试')
+    }
   }
   finally {
     loading.value = false

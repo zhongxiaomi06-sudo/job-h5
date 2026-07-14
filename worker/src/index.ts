@@ -3,22 +3,40 @@ export interface Env {
   ADMIN_TOKEN: string
 }
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+const ALLOWED_ORIGINS = [
+  'https://job-h5.pages.dev',
+  'http://localhost:3000',
+  'http://localhost:4173',
+]
+
+const MAX_BODY_BYTES = 64 * 1024
+const DEDUP_WINDOW_MS = 60_000
+const LOG_RETENTION_MS = 30 * 86400_000 // 日志保留 30 天
+
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+  return {
+    'Access-Control-Allow-Origin': allowed,
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+    'Vary': 'Origin',
+  }
 }
 
-function json(data: unknown, status = 200): Response {
+function json(data: unknown, status: number, origin: string | null): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+    headers: { 'Content-Type': 'application/json', ...corsHeaders(origin) },
   })
 }
 
 async function writeLog(db: D1Database, type: string, detail: string) {
   await db.prepare('INSERT INTO logs (type, detail, created_at) VALUES (?, ?, ?)')
     .bind(type, detail.slice(0, 2000), Date.now())
+    .run()
+  // 顺手清理过期日志（低频写入场景成本可忽略）
+  await db.prepare('DELETE FROM logs WHERE created_at < ?')
+    .bind(Date.now() - LOG_RETENTION_MS)
     .run()
 }
 
@@ -28,91 +46,123 @@ function isAdmin(request: Request, env: Env): boolean {
   return !!env.ADMIN_TOKEN && token === env.ADMIN_TOKEN
 }
 
+function clamp(str: unknown, max: number): string {
+  return typeof str === 'string' ? str.slice(0, max) : ''
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
+    const origin = request.headers.get('Origin')
 
     if (request.method === 'OPTIONS')
-      return new Response(null, { status: 204, headers: CORS_HEADERS })
+      return new Response(null, { status: 204, headers: corsHeaders(origin) })
 
     // 健康检查
     if (url.pathname === '/api/health')
-      return json({ ok: true, ts: Date.now() })
+      return json({ ok: true, ts: Date.now() }, 200, origin)
 
     // 提交意向
     if (url.pathname === '/api/intentions' && request.method === 'POST') {
-      try {
-        const body = await request.json() as {
-          visitorId?: string
-          name?: string
-          contact?: string
-          remark?: string
-          jobs?: Array<{ id: string, title: string, salary?: string, dept?: string, location?: string }>
-        }
+      // body 大小限制
+      const contentLength = Number(request.headers.get('content-length') || 0)
+      if (contentLength > MAX_BODY_BYTES)
+        return json({ error: '请求体过大' }, 413, origin)
 
-        const name = (body.name || '').trim()
-        const contact = (body.contact || '').trim()
-        const jobs = Array.isArray(body.jobs) ? body.jobs : []
+      let body: {
+        visitorId?: string
+        name?: string
+        contact?: string
+        remark?: string
+        jobs?: Array<Record<string, unknown>>
+      }
+      try {
+        body = await request.json()
+      }
+      catch {
+        return json({ error: '请求格式错误' }, 400, origin)
+      }
+
+      try {
+        const name = clamp(body.name, 32).trim()
+        const contact = clamp(body.contact, 64).trim()
+        const remark = clamp(body.remark, 500).trim()
+        const rawJobs = Array.isArray(body.jobs) ? body.jobs.slice(0, 20) : []
+        const jobs = rawJobs.map(j => ({
+          id: clamp(j.id, 64),
+          title: clamp(j.title, 64),
+          salary: clamp(j.salary, 32),
+          dept: clamp(j.dept, 32),
+          location: clamp(j.location, 32),
+        })).filter(j => j.id && j.title)
 
         if (!name || !contact || !jobs.length)
-          return json({ error: '姓名、联系方式和岗位不能为空' }, 400)
+          return json({ error: '姓名、联系方式和岗位不能为空' }, 400, origin)
 
-        if (name.length > 32 || contact.length > 64 || (body.remark || '').length > 500)
-          return json({ error: '输入内容过长' }, 400)
+        const visitorId = clamp(body.visitorId, 64)
+
+        // 幂等：同一访客 60 秒内重复提交返回已有记录
+        if (visitorId) {
+          const recent = await env.DB.prepare(
+            'SELECT id FROM intentions WHERE visitor_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1',
+          ).bind(visitorId, Date.now() - DEDUP_WINDOW_MS).first<{ id: string }>()
+          if (recent)
+            return json({ ok: true, id: recent.id, deduped: true }, 200, origin)
+        }
 
         const id = crypto.randomUUID()
         await env.DB.prepare(
           'INSERT INTO intentions (id, visitor_id, name, contact, remark, jobs_json, user_agent, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         ).bind(
           id,
-          (body.visitorId || '').slice(0, 64),
+          visitorId,
           name,
           contact,
-          (body.remark || '').trim(),
-          JSON.stringify(jobs.slice(0, 20)),
-          (request.headers.get('User-Agent') || '').slice(0, 300),
+          remark,
+          JSON.stringify(jobs),
+          clamp(request.headers.get('User-Agent'), 300),
           Date.now(),
         ).run()
 
         await writeLog(env.DB, 'submit', `${name}(${contact}) 提交了 ${jobs.length} 个岗位意向`)
 
-        return json({ ok: true, id })
+        return json({ ok: true, id }, 200, origin)
       }
       catch (e) {
         await writeLog(env.DB, 'error', `submit failed: ${String(e)}`)
-        return json({ error: '提交失败，请稍后重试' }, 500)
+        return json({ error: '提交失败，请稍后重试' }, 500, origin)
       }
     }
 
     // 管理端：意向列表
     if (url.pathname === '/api/admin/intentions' && request.method === 'GET') {
       if (!isAdmin(request, env))
-        return json({ error: '未授权' }, 401)
+        return json({ error: '未授权' }, 401, origin)
 
-      const limit = Math.min(Number(url.searchParams.get('limit')) || 100, 500)
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 100)
+      const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0)
       const { results } = await env.DB.prepare(
-        'SELECT id, visitor_id, name, contact, remark, jobs_json, created_at FROM intentions ORDER BY created_at DESC LIMIT ?',
-      ).bind(limit).all()
+        'SELECT id, visitor_id, name, contact, remark, jobs_json, created_at FROM intentions ORDER BY created_at DESC LIMIT ? OFFSET ?',
+      ).bind(limit, offset).all()
 
-      await writeLog(env.DB, 'admin_view', '查看意向列表')
-      return json({ ok: true, list: results })
+      return json({ ok: true, list: results }, 200, origin)
     }
 
     // 管理端：统计
     if (url.pathname === '/api/admin/stats' && request.method === 'GET') {
       if (!isAdmin(request, env))
-        return json({ error: '未授权' }, 401)
+        return json({ error: '未授权' }, 401, origin)
 
       const total = await env.DB.prepare('SELECT COUNT(*) AS c FROM intentions').first<{ c: number }>()
       const today = await env.DB.prepare('SELECT COUNT(*) AS c FROM intentions WHERE created_at > ?')
-        .bind(Date.now() - 86400000).first<{ c: number }>()
+        .bind(Date.now() - 86400_000).first<{ c: number }>()
       const logs = await env.DB.prepare(
         'SELECT type, detail, created_at FROM logs ORDER BY created_at DESC LIMIT 50',
       ).all()
 
-      return json({ ok: true, total: total?.c ?? 0, last24h: today?.c ?? 0, logs: logs.results })
+      return json({ ok: true, total: total?.c ?? 0, last24h: today?.c ?? 0, logs: logs.results }, 200, origin)
     }
 
-    return json({ error: 'not found' }, 404)
+    return json({ error: 'not found' }, 404, origin)
   },
 }

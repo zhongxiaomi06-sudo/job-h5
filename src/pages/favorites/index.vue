@@ -41,18 +41,11 @@ const favoriteJobs = computed(() =>
       </van-swipe-cell>
     </div>
 
-    <van-submit-bar
-      :price="0"
-      button-text="提交意向"
-      button-type="danger"
-      :loading="false"
-      safe-area-inset-bottom
-      @submit="$router.push('/submit')"
-    >
-      <template #default>
-        <span class="fav-count">已选 {{ favoriteJobs.length }} 个岗位</span>
-      </template>
-    </van-submit-bar>
+    <div class="submit-wrap">
+      <van-button round block type="danger" to="/submit">
+        提交意向（{{ favoriteJobs.length }} 个岗位）
+      </van-button>
+    </div>
   </template>
 </template>
 
@@ -72,9 +65,8 @@ const favoriteJobs = computed(() =>
   height: 100%;
 }
 
-.fav-count {
-  font-size: 14px;
-  color: var(--van-text-color-2);
+.submit-wrap {
+  margin: 20px 0 8px;
 }
 </style>
 

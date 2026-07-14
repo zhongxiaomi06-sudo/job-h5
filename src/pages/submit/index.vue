@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { AxiosError } from 'axios'
 import { showToast } from 'vant'
 import { submitIntention } from '@/api/intention'
 import { getJob } from '@/data/jobs'
@@ -49,7 +50,9 @@ async function onSubmit() {
     router.replace('/submit/success')
   }
   catch (e) {
-    showToast(`提交失败：${(e as Error).message || '网络异常，请重试'}`)
+    const err = e as AxiosError<{ error?: string }>
+    const msg = err.response?.data?.error || '网络异常，请重试'
+    showToast(`提交失败：${msg}`)
   }
   finally {
     submitting.value = false
