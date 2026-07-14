@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { rootRouteList } from '@/config/routes'
+import { getJob } from '@/data/jobs'
 import { useCandidateStore } from '@/stores'
 
 const active = ref(0)
@@ -12,6 +13,11 @@ const show = computed(() => {
   }
   return false
 })
+
+/** 角标只统计仍然存在的岗位 */
+const validFavoritesCount = computed(() =>
+  candidate.favorites.filter(id => getJob(id)).length,
+)
 </script>
 
 <template>
@@ -25,7 +31,7 @@ const show = computed(() => {
     <van-tabbar-item
       replace
       to="/favorites"
-      :badge="candidate.favorites.length || undefined"
+      :badge="validFavoritesCount || undefined"
     >
       {{ $t('tabbar.favorites') }}
       <template #icon>

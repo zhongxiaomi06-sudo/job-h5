@@ -13,9 +13,11 @@ const deptOptions = computed(() => [
   ...departments.map(d => ({ text: d, value: d })),
 ])
 
-const list = computed(() =>
-  dept.value === '全部' ? jobs : jobs.filter(j => j.dept === dept.value),
-)
+const list = computed(() => {
+  // 只展示在招岗位，过滤已暂停/下架
+  const open = jobs.filter(j => j.status === 'open')
+  return dept.value === '全部' ? open : open.filter(j => j.dept === dept.value)
+})
 
 function onRefresh() {
   // Mock：本地数据无需请求，仅演示下拉刷新交互

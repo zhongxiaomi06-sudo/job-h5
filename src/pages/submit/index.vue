@@ -60,18 +60,23 @@ async function onSubmit() {
   }
 }
 
-// 没有收藏时回到收藏页
-if (!candidate.favorites.length)
-  router.replace('/favorites')
+// 没有收藏时渲染空态（见模板），不做强制跳转，避免返回键场景闪跳
 </script>
 
 <template>
   <div class="submit-page">
-    <van-notice-bar
-      left-icon="info-o"
-      text="提交后，猎头将收到你感兴趣的全部岗位并与你联系"
-      wrapable
-    />
+    <van-empty v-if="!favoriteJobs.length" description="还没有选择岗位">
+      <van-button round type="primary" to="/">
+        去浏览岗位
+      </van-button>
+    </van-empty>
+
+    <template v-else>
+      <van-notice-bar
+        left-icon="info-o"
+        text="提交后，猎头将收到你感兴趣的全部岗位并与你联系"
+        wrapable
+      />
 
     <van-cell-group inset title="已选岗位" class="block">
       <van-cell
@@ -124,6 +129,7 @@ if (!candidate.favorites.length)
         </van-button>
       </div>
     </van-form>
+    </template>
   </div>
 </template>
 

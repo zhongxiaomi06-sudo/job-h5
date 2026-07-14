@@ -12,6 +12,11 @@ const md = new MarkdownIt({ breaks: true })
 const jobId = String((route.params as Record<string, string>).id || '')
 const job = computed(() => getJob(jobId))
 
+/** 角标只统计仍然存在的岗位（避免下架岗位残留导致角标与列表不符） */
+const validFavoritesCount = computed(() =>
+  candidate.favorites.filter(id => getJob(id)).length,
+)
+
 if (!job.value)
   router.replace('/404')
 
@@ -57,40 +62,49 @@ function onSubmitClick() {
       </div>
     </div>
 
-    <van-cell-group inset title="岗位职责" class="section">
+    <van-notice-bar
+      v-if="job.status === 'paused'"
+      left-icon="warning-o"
+      color="#ed6a0c"
+      background="#fffbe8"
+      text="该岗位已停止招聘，仅供参考"
+      wrapable
+    />
+
+    <van-cell-group v-if="job.jd" inset title="岗位职责" class="section">
       <div class="md-body" v-html="render(job.jd)" />
     </van-cell-group>
 
-    <van-cell-group inset title="任职要求" class="section">
+    <van-cell-group v-if="job.requirements" inset title="任职要求" class="section">
       <div class="md-body" v-html="render(job.requirements)" />
     </van-cell-group>
 
-    <van-cell-group inset title="业务方向" class="section">
+    <van-cell-group v-if="job.biz" inset title="业务方向" class="section">
       <div class="text-body">
         {{ job.biz }}
       </div>
     </van-cell-group>
 
-    <van-cell-group inset title="团队背景" class="section">
+    <van-cell-group v-if="job.team" inset title="团队背景" class="section">
       <div class="text-body">
         {{ job.team }}
       </div>
     </van-cell-group>
 
-    <van-cell-group inset title="公司介绍" class="section">
+    <van-cell-group v-if="job.company" inset title="公司介绍" class="section">
       <div class="text-body">
         {{ job.company }}
       </div>
     </van-cell-group>
 
-    <van-action-bar placeholder safe-area-inset-bottom>
+    <van-action-bar v-if="job.status === 'open'" placeholder safe-area-inset-bottom>
       <van-action-bar-icon
         :icon="candidate.isFavorite(job.id) ? 'like' : 'like-o'"
         :color="candidate.isFavorite(job.id) ? '#ee0a24' : undefined"
         :text="candidate.isFavorite(job.id) ? '已收藏' : '收藏'"
         @click="onToggleFavorite"
       />
-      <van-action-bar-icon icon="star-o" text="收藏列表" :badge="candidate.favorites.length || undefined" to="/favorites" />
+      <van-action-bar-icon icon="star-o" text="收藏列表" :badge="validFavoritesCount || undefined" to="/favorites" />
       <van-action-bar-button
         type="danger"
         text="提交意向"

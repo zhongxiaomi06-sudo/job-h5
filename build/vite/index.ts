@@ -98,6 +98,18 @@ export function createVitePlugins(mode: string) {
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'safari-pinned-tab.svg'],
+      workbox: {
+        // 新版发布后立即激活并接管页面，用户下次交互即拿到最新资源
+        skipWaiting: true,
+        clientsClaim: true,
+        // API 请求显式声明不走缓存（防御未来 workbox 默认策略变化）
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/job-h5-api\.zhongxiaomi06\.workers\.dev\//,
+            handler: 'NetworkOnly',
+          },
+        ],
+      },
       manifest: {
         name: '在招岗位',
         short_name: '在招岗位',
