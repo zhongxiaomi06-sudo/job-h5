@@ -45,6 +45,13 @@ declare module 'vue-router/auto-routes' {
       { all: ParamValue<false> },
       | never
     >,
+    'Admin': RouteRecordInfo<
+      'Admin',
+      '/admin',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     'Favorites': RouteRecordInfo<
       'Favorites',
       '/favorites',
@@ -101,6 +108,14 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | 'all'
+    }
+    'src/pages/admin/index.vue': {
+      routes:
+        | 'Admin'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/favorites/index.vue': {
       routes:

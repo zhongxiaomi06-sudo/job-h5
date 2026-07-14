@@ -3,7 +3,6 @@
     "name": "Open Positions",
     "description": "Browse open positions, save the ones you like, and submit your interest in one tap"
   },
-
   "navbar": {
     "Home": "Open Positions",
     "Favorites": "Saved",
@@ -11,9 +10,9 @@
     "Submit": "Submit Interest",
     "Success": "Submitted",
     "404": "Not Found",
-    "Undefined": "Jobs"
+    "Undefined": "Jobs",
+    "Admin": "Admin"
   },
-
   "tabbar": {
     "home": "Home",
     "favorites": "Saved"

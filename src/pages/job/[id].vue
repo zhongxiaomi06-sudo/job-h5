@@ -25,6 +25,17 @@ function onToggleFavorite() {
   const added = candidate.toggleFavorite(job.value.id)
   showToast(added ? '已加入收藏' : '已取消收藏')
 }
+
+/** 提交意向：未收藏时自动收藏本岗位，减少一步操作 */
+function onSubmitClick() {
+  if (!job.value)
+    return
+  if (!candidate.isFavorite(job.value.id)) {
+    candidate.toggleFavorite(job.value.id)
+    showToast('已自动收藏本岗位')
+  }
+  router.push('/submit')
+}
 </script>
 
 <template>
@@ -83,7 +94,7 @@ function onToggleFavorite() {
       <van-action-bar-button
         type="danger"
         text="提交意向"
-        to="/submit"
+        @click="onSubmitClick"
       />
     </van-action-bar>
   </template>

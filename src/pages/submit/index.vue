@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { showToast } from 'vant'
+import { submitIntention } from '@/api/intention'
 import { getJob } from '@/data/jobs'
 import { useCandidateStore } from '@/stores'
 
@@ -23,15 +24,36 @@ async function onSubmit() {
     return
   }
   submitting.value = true
-  // Mock：后端就绪后改为 POST /api/intentions
-  await new Promise(resolve => setTimeout(resolve, 400))
-  candidate.submit({
-    name: name.value.trim(),
-    contact: contact.value.trim(),
-    remark: remark.value.trim(),
-  })
-  submitting.value = false
-  router.replace('/submit/success')
+  try {
+    const res = await submitIntention({
+      visitorId: candidate.visitorId,
+      name: name.value.trim(),
+      contact: contact.value.trim(),
+      remark: remark.value.trim(),
+      jobs: favoriteJobs.value.map(j => ({
+        id: j!.id,
+        title: j!.title,
+        salary: j!.salary,
+        dept: j!.dept,
+        location: j!.location,
+      })),
+    })
+    if (!res.ok)
+      throw new Error(res.error || '提交失败')
+
+    candidate.submit({
+      name: name.value.trim(),
+      contact: contact.value.trim(),
+      remark: remark.value.trim(),
+    })
+    router.replace('/submit/success')
+  }
+  catch (e) {
+    showToast(`提交失败：${(e as Error).message || '网络异常，请重试'}`)
+  }
+  finally {
+    submitting.value = false
+  }
 }
 
 // 没有收藏时回到收藏页
