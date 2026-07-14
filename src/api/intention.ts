@@ -16,9 +16,13 @@ export interface IntentionPayload {
   jobs: IntentionJob[]
 }
 
-export interface IntentionRecord extends IntentionPayload {
+/** 管理端返回的记录（worker 端蛇形字段） */
+export interface IntentionRecord {
   id: string
   visitor_id: string
+  name: string
+  contact: string
+  remark: string
   jobs_json: string
   created_at: number
 }
@@ -30,8 +34,8 @@ export interface LogRecord {
 }
 
 /** 候选人提交意向 */
-export async function submitIntention(payload: IntentionPayload): Promise<{ ok: boolean, id?: string, error?: string }> {
-  const res = await request.post<{ ok: boolean, id?: string, error?: string }>('/intentions', payload)
+export async function submitIntention(payload: IntentionPayload): Promise<{ ok: boolean, id?: string, deduped?: boolean, error?: string }> {
+  const res = await request.post<{ ok: boolean, id?: string, deduped?: boolean, error?: string }>('/intentions', payload)
   return res
 }
 

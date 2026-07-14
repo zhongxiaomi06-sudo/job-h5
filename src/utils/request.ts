@@ -34,15 +34,7 @@ function errorHandler(error: RequestError): Promise<any> {
         message: (data && data.message) || statusText,
       })
     }
-    // 401 未登录/未授权
-    if (status === 401 && data.result && data.result.isLogin) {
-      showNotify({
-        type: 'danger',
-        message: 'Authorization verification failed',
-      })
-      // 如果你需要直接跳转登录页面
-      // location.replace(loginRoutePath)
-    }
+    // 401 由各调用方（如 admin 页）自行处理，这里仅透传
   }
   return Promise.reject(error)
 }

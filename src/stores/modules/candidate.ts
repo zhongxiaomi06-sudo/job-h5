@@ -47,12 +47,6 @@ const useCandidateStore = defineStore('candidate', () => {
       favorites.value.splice(idx, 1)
   }
 
-  /** 同一批岗位是否已提交过（幂等判断） */
-  function hasSubmitted(jobIds: string[]): boolean {
-    const key = [...jobIds].sort().join(',')
-    return intentions.value.some(i => [...i.jobIds].sort().join(',') === key)
-  }
-
   function submit(payload: { name: string, contact: string, remark: string }): Intention {
     ensureVisitorId()
     const intention: Intention = {
@@ -64,6 +58,9 @@ const useCandidateStore = defineStore('candidate', () => {
       createdAt: Date.now(),
     }
     intentions.value.push(intention)
+    // 本地记录只保留最近 50 条，避免 localStorage 无限增长
+    if (intentions.value.length > 50)
+      intentions.value = intentions.value.slice(-50)
     favorites.value = []
     return intention
   }
@@ -76,7 +73,6 @@ const useCandidateStore = defineStore('candidate', () => {
     isFavorite,
     toggleFavorite,
     removeFavorite,
-    hasSubmitted,
     submit,
   }
 }, {
