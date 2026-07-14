@@ -50,6 +50,15 @@ function clamp(str: unknown, max: number): string {
   return typeof str === 'string' ? str.slice(0, max) : ''
 }
 
+/** 联系方式脱敏：手机号 138****8000，微信号保留首尾 */
+function maskContact(contact: string): string {
+  if (/^1[3-9]\d{9}$/.test(contact))
+    return `${contact.slice(0, 3)}****${contact.slice(7)}`
+  if (contact.length <= 4)
+    return `${contact[0] || ''}***`
+  return `${contact.slice(0, 2)}***${contact.slice(-1)}`
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
@@ -124,7 +133,7 @@ export default {
           Date.now(),
         ).run()
 
-        await writeLog(env.DB, 'submit', `${name}(${contact}) 提交了 ${jobs.length} 个岗位意向`)
+        await writeLog(env.DB, 'submit', `${name}(${maskContact(contact)}) 提交了 ${jobs.length} 个岗位意向`)
 
         return json({ ok: true, id }, 200, origin)
       }
