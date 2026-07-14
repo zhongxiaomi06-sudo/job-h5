@@ -153,6 +153,21 @@ function onSubmitClick() {
 .md-body :deep(p) {
   margin: 0 0 8px;
 }
+
+/* 防横向溢出：表格/代码块/长链接 */
+.md-body :deep(table) {
+  display: block;
+  overflow-x: auto;
+}
+
+.md-body :deep(pre) {
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.md-body :deep(a) {
+  word-break: break-all;
+}
 </style>
 
 <route lang="json5">
