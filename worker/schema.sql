@@ -16,7 +16,7 @@ CREATE INDEX IF NOT EXISTS idx_intentions_visitor ON intentions (visitor_id);
 -- 操作日志（提交、错误等）
 CREATE TABLE IF NOT EXISTS logs (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  type        TEXT NOT NULL,          -- submit | error | admin_view
+  type        TEXT NOT NULL,          -- submit | error
   detail      TEXT DEFAULT '',
   created_at  INTEGER NOT NULL
 );
