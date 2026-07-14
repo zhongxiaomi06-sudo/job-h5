@@ -1,0 +1,36 @@
+<script setup lang="ts">
+import { rootRouteList } from '@/config/routes'
+import { useCandidateStore } from '@/stores'
+
+const active = ref(0)
+const route = useRoute()
+const candidate = useCandidateStore()
+
+const show = computed(() => {
+  if (route.name && rootRouteList.includes(route.name)) {
+    return true
+  }
+  return false
+})
+</script>
+
+<template>
+  <van-tabbar v-if="show" v-model="active" route placeholder safe-area-inset-bottom>
+    <van-tabbar-item replace to="/">
+      {{ $t('tabbar.home') }}
+      <template #icon>
+        <div class="i-carbon:home" />
+      </template>
+    </van-tabbar-item>
+    <van-tabbar-item
+      replace
+      to="/favorites"
+      :badge="candidate.favorites.length || undefined"
+    >
+      {{ $t('tabbar.favorites') }}
+      <template #icon>
+        <div class="i-carbon:star" />
+      </template>
+    </van-tabbar-item>
+  </van-tabbar>
+</template>

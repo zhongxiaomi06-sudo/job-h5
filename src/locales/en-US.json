@@ -1,0 +1,21 @@
+{
+  "app": {
+    "name": "Open Positions",
+    "description": "Browse open positions, save the ones you like, and submit your interest in one tap"
+  },
+
+  "navbar": {
+    "Home": "Open Positions",
+    "Favorites": "Saved",
+    "JobDetail": "Job Detail",
+    "Submit": "Submit Interest",
+    "Success": "Submitted",
+    "404": "Not Found",
+    "Undefined": "Jobs"
+  },
+
+  "tabbar": {
+    "home": "Home",
+    "favorites": "Saved"
+  }
+}

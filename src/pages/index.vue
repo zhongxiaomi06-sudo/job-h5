@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import { departments, jobs } from '@/data/jobs'
+import { useCandidateStore } from '@/stores'
+
+const router = useRouter()
+const candidate = useCandidateStore()
+
+const dept = ref('全部')
+const refreshing = ref(false)
+
+const deptOptions = computed(() => [
+  { text: '全部部门', value: '全部' },
+  ...departments.map(d => ({ text: d, value: d })),
+])
+
+const list = computed(() =>
+  dept.value === '全部' ? jobs : jobs.filter(j => j.dept === dept.value),
+)
+
+function onRefresh() {
+  // Mock：本地数据无需请求，仅演示下拉刷新交互
+  setTimeout(() => { refreshing.value = false }, 500)
+}
+
+function goDetail(id: string) {
+  router.push(`/job/${id}`)
+}
+</script>
+
+<template>
+  <van-dropdown-menu active-color="#1989fa">
+    <van-dropdown-item v-model="dept" :options="deptOptions" />
+  </van-dropdown-menu>
+
+  <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
+    <div class="job-list">
+      <van-card
+        v-for="job in list"
+        :key="job.id"
+        class="job-card"
+        @click="goDetail(job.id)"
+      >
+        <template #title>
+          <div class="job-title">
+            <span>{{ job.title }}</span>
+            <span class="job-salary">{{ job.salary }}</span>
+          </div>
+        </template>
+        <template #desc>
+          <div class="job-meta">
+            {{ job.dept }} · {{ job.location }}
+          </div>
+          <div class="job-tags">
+            <van-tag
+              v-for="tag in job.tags"
+              :key="tag"
+              plain
+              type="primary"
+              class="job-tag"
+            >
+              {{ tag }}
+            </van-tag>
+          </div>
+        </template>
+        <template #footer>
+          <van-button
+            size="small"
+            :type="candidate.isFavorite(job.id) ? 'warning' : 'default'"
+            :icon="candidate.isFavorite(job.id) ? 'like' : 'like-o'"
+            @click.stop="candidate.toggleFavorite(job.id)"
+          >
+            {{ candidate.isFavorite(job.id) ? '已收藏' : '收藏' }}
+          </van-button>
+        </template>
+      </van-card>
+    </div>
+  </van-pull-refresh>
+
+  <van-empty v-if="!list.length" description="暂无在招岗位" />
+</template>
+
+<style scoped>
+.job-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.job-card {
+  border-radius: 10px;
+  background: var(--van-background-2);
+}
+
+.job-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.job-salary {
+  color: #ee0a24;
+  font-size: 14px;
+  white-space: nowrap;
+  margin-left: 8px;
+}
+
+.job-meta {
+  color: var(--van-text-color-2);
+  font-size: 13px;
+  margin: 4px 0 6px;
+}
+
+.job-tag {
+  margin-right: 6px;
+}
+</style>
+
+<route lang="json5">
+{
+  name: 'Home',
+}
+</route>

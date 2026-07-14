@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import { showToast } from 'vant'
+import { getJob } from '@/data/jobs'
+import { useCandidateStore } from '@/stores'
+
+const router = useRouter()
+const candidate = useCandidateStore()
+
+const name = ref('')
+const contact = ref('')
+const remark = ref('')
+const submitting = ref(false)
+
+const favoriteJobs = computed(() =>
+  candidate.favorites.map(id => getJob(id)).filter(Boolean),
+)
+
+const contactPattern = /^(1[3-9]\d{9}|[\w-]{2,32})$/
+
+async function onSubmit() {
+  if (!favoriteJobs.value.length) {
+    showToast('请先收藏岗位')
+    return
+  }
+  submitting.value = true
+  // Mock：后端就绪后改为 POST /api/intentions
+  await new Promise(resolve => setTimeout(resolve, 400))
+  candidate.submit({
+    name: name.value.trim(),
+    contact: contact.value.trim(),
+    remark: remark.value.trim(),
+  })
+  submitting.value = false
+  router.replace('/submit/success')
+}
+
+// 没有收藏时回到收藏页
+if (!candidate.favorites.length)
+  router.replace('/favorites')
+</script>
+
+<template>
+  <div class="submit-page">
+    <van-notice-bar
+      left-icon="info-o"
+      text="提交后，猎头将收到你感兴趣的全部岗位并与你联系"
+      wrapable
+    />
+
+    <van-cell-group inset title="已选岗位" class="block">
+      <van-cell
+        v-for="job in favoriteJobs"
+        :key="job!.id"
+        :title="job!.title"
+        :value="job!.salary"
+      />
+    </van-cell-group>
+
+    <van-form class="block" @submit="onSubmit">
+      <van-cell-group inset title="联系方式">
+        <van-field
+          v-model="name"
+          name="name"
+          label="姓名"
+          placeholder="怎么称呼你"
+          :rules="[{ required: true, message: '请填写姓名' }]"
+        />
+        <van-field
+          v-model="contact"
+          name="contact"
+          label="手机/微信"
+          placeholder="手机号或微信号"
+          :rules="[
+            { required: true, message: '请填写手机号或微信号' },
+            { pattern: contactPattern, message: '格式不正确' },
+          ]"
+        />
+        <van-field
+          v-model="remark"
+          name="remark"
+          label="留言"
+          type="textarea"
+          rows="2"
+          autosize
+          placeholder="选填：期望薪资、可到岗时间等"
+        />
+      </van-cell-group>
+
+      <div class="submit-btn-wrap">
+        <van-button
+          round
+          block
+          type="danger"
+          native-type="submit"
+          :loading="submitting"
+        >
+          提交意向（{{ favoriteJobs.length }} 个岗位）
+        </van-button>
+      </div>
+    </van-form>
+  </div>
+</template>
+
+<style scoped>
+.block {
+  margin-top: 12px;
+}
+
+.submit-btn-wrap {
+  margin: 20px 16px;
+}
+</style>
+
+<route lang="json5">
+{
+  name: 'Submit',
+}
+</route>

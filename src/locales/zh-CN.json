@@ -1,0 +1,21 @@
+{
+  "app": {
+    "name": "在招岗位",
+    "description": "随时浏览在招岗位，收藏感兴趣的职位，一键提交意向"
+  },
+
+  "navbar": {
+    "Home": "在招岗位",
+    "Favorites": "我的收藏",
+    "JobDetail": "岗位详情",
+    "Submit": "提交意向",
+    "Success": "提交成功",
+    "404": "页面不存在",
+    "Undefined": "岗位"
+  },
+
+  "tabbar": {
+    "home": "首页",
+    "favorites": "收藏"
+  }
+}

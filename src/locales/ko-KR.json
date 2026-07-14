@@ -1,0 +1,21 @@
+{
+  "app": {
+    "name": "채용 공고",
+    "description": "채용 중인 포지션을 둘러보고 관심 있는 직무를 저장해 한 번에 지원하세요"
+  },
+
+  "navbar": {
+    "Home": "채용 공고",
+    "Favorites": "저장됨",
+    "JobDetail": "공고 상세",
+    "Submit": "지원하기",
+    "Success": "제출 완료",
+    "404": "페이지 없음",
+    "Undefined": "채용"
+  },
+
+  "tabbar": {
+    "home": "홈",
+    "favorites": "저장"
+  }
+}
