@@ -47,7 +47,8 @@ function isAdmin(request: Request, env: Env): boolean {
 }
 
 function clamp(str: unknown, max: number): string {
-  return typeof str === 'string' ? str.slice(0, max) : ''
+  // 按 Unicode 码点截断，避免 emoji/生僻字被 UTF-16 切半产生乱码
+  return typeof str === 'string' ? Array.from(str).slice(0, max).join('') : ''
 }
 
 /** 联系方式脱敏：手机号 138****8000，微信号保留首尾 */
@@ -138,7 +139,8 @@ export default {
         return json({ ok: true, id }, 200, origin)
       }
       catch (e) {
-        await writeLog(env.DB, 'error', `submit failed: ${String(e)}`)
+        console.error('submit failed:', e) // 详细信息进 Cloudflare 日志，不落库
+        await writeLog(env.DB, 'error', 'submit failed')
         return json({ error: '提交失败，请稍后重试' }, 500, origin)
       }
     }

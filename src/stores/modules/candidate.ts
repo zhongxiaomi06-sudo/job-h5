@@ -65,6 +65,22 @@ const useCandidateStore = defineStore('candidate', () => {
     return intention
   }
 
+  // 多标签页同步：其他标签页修改收藏/visitorId 后实时同步
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (e) => {
+      if (e.key !== 'candidate' || !e.newValue)
+        return
+      try {
+        const data = JSON.parse(e.newValue)
+        if (Array.isArray(data.favorites))
+          favorites.value = data.favorites
+        if (typeof data.visitorId === 'string')
+          visitorId.value = data.visitorId
+      }
+      catch { /* 忽略损坏数据 */ }
+    })
+  }
+
   return {
     visitorId,
     favorites,
@@ -76,7 +92,10 @@ const useCandidateStore = defineStore('candidate', () => {
     submit,
   }
 }, {
-  persist: true,
+  // 隐私：intentions 含姓名/联系方式，不持久化，仅存内存
+  persist: {
+    pick: ['visitorId', 'favorites'],
+  },
 })
 
 export default useCandidateStore

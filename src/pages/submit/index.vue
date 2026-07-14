@@ -52,8 +52,14 @@ async function onSubmit() {
   }
   catch (e) {
     const err = e as AxiosError<{ error?: string }>
-    const msg = err.response?.data?.error || '网络异常，请重试'
-    showToast(`提交失败：${msg}`)
+    if (err.code === 'ECONNABORTED') {
+      // 超时：请求可能已到达服务端（60 秒幂等保护，重试不会重复入库）
+      showToast('网络较慢：若已提交请勿重复操作，重试是安全的')
+    }
+    else {
+      const msg = err.response?.data?.error || '网络异常，请重试'
+      showToast(`提交失败：${msg}`)
+    }
   }
   finally {
     submitting.value = false
@@ -94,6 +100,7 @@ async function onSubmit() {
           name="name"
           label="姓名"
           placeholder="怎么称呼你"
+          maxlength="32"
           :rules="[{ required: true, message: '请填写姓名' }]"
         />
         <van-field
@@ -127,6 +134,9 @@ async function onSubmit() {
         >
           提交意向（{{ favoriteJobs.length }} 个岗位）
         </van-button>
+        <p class="privacy-note">
+          提交即同意我们收集你的姓名与联系方式，仅用于招聘联系
+        </p>
       </div>
     </van-form>
     </template>
@@ -140,6 +150,13 @@ async function onSubmit() {
 
 .submit-btn-wrap {
   margin: 20px 16px;
+}
+
+.privacy-note {
+  margin: 10px 4px 0;
+  font-size: 12px;
+  color: var(--van-text-color-3);
+  text-align: center;
 }
 </style>
 

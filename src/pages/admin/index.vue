@@ -4,7 +4,8 @@ import type { AxiosError } from 'axios'
 import { showToast } from 'vant'
 import { fetchIntentions, fetchStats } from '@/api/intention'
 
-const token = ref(localStorage.getItem('admin_token') || '')
+// token 仅存 sessionStorage：关闭标签页即失效
+const token = ref(sessionStorage.getItem('admin_token') || '')
 const authed = ref(false)
 const loading = ref(false)
 const refreshing = ref(false)
@@ -13,6 +14,24 @@ const list = ref<IntentionRecord[]>([])
 const stats = ref<{ total: number, last24h: number }>({ total: 0, last24h: 0 })
 const logs = ref<LogRecord[]>([])
 const activeTab = ref(0)
+
+/** 联系方式默认脱敏展示，点击可切换明文（防止投屏/截图泄露） */
+const revealed = ref<Set<string>>(new Set())
+
+function maskContact(contact: string): string {
+  if (/^1[3-9]\d{9}$/.test(contact))
+    return `${contact.slice(0, 3)}****${contact.slice(7)}`
+  if (contact.length <= 4)
+    return `${contact[0] || ''}***`
+  return `${contact.slice(0, 2)}***${contact.slice(-1)}`
+}
+
+function toggleReveal(id: string) {
+  if (revealed.value.has(id))
+    revealed.value.delete(id)
+  else
+    revealed.value.add(id)
+}
 
 function parseJobs(json: string): Array<{ id: string, title: string, salary?: string }> {
   try {
@@ -42,14 +61,14 @@ async function loadData() {
     stats.value = { total: statsRes.total, last24h: statsRes.last24h }
     logs.value = statsRes.logs
     authed.value = true
-    localStorage.setItem('admin_token', token.value)
+    sessionStorage.setItem('admin_token', token.value)
   }
   catch (e) {
     const status = (e as AxiosError).response?.status
     if (status === 401 || (e as Error).message === 'unauthorized') {
       // 密码错误：清 token，退回登录
       authed.value = false
-      localStorage.removeItem('admin_token')
+      sessionStorage.removeItem('admin_token')
       showToast('密码错误')
     }
     else {
@@ -61,6 +80,14 @@ async function loadData() {
     loading.value = false
     refreshing.value = false
   }
+}
+
+function onLogout() {
+  sessionStorage.removeItem('admin_token')
+  token.value = ''
+  authed.value = false
+  list.value = []
+  logs.value = []
 }
 
 async function onLogin() {
@@ -104,7 +131,13 @@ if (token.value)
   <template v-else>
     <van-cell-group inset class="stats-row">
       <van-cell title="累计意向" :value="String(stats.total)" />
-      <van-cell title="近 24 小时" :value="String(stats.last24h)" />
+      <van-cell title="近 24 小时" :value="String(stats.last24h)">
+        <template #right-icon>
+          <van-button size="mini" plain type="default" class="logout-btn" @click="onLogout">
+            退出
+          </van-button>
+        </template>
+      </van-cell>
     </van-cell-group>
 
     <van-tabs v-model:active="activeTab" sticky>
@@ -118,7 +151,12 @@ if (token.value)
             class="intention-card"
           >
             <van-cell :title="item.name" :value="formatTime(item.created_at)" />
-            <van-cell title="联系方式" :value="item.contact" />
+            <van-cell
+              title="联系方式"
+              :value="revealed.has(item.id) ? item.contact : maskContact(item.contact)"
+              is-link
+              @click="toggleReveal(item.id)"
+            />
             <van-cell v-if="item.remark" title="留言" :value="item.remark" />
             <div class="jobs-wrap">
               <van-tag
@@ -157,6 +195,10 @@ if (token.value)
 
 .login-btn {
   margin: 20px 16px;
+}
+
+.logout-btn {
+  margin-left: 8px;
 }
 
 .stats-row {
