@@ -24,22 +24,16 @@ function render(text: string): string {
   return md.render(text)
 }
 
-function onToggleFavorite() {
+/** 加入意向单（类比电商加入购物车）；已加入则点击跳转意向单页 */
+function onAddToShortlist() {
   if (!job.value)
     return
-  const added = candidate.toggleFavorite(job.value.id)
-  showToast(added ? '已加入收藏' : '已取消收藏')
-}
-
-/** 提交意向：未收藏时自动收藏本岗位，减少一步操作 */
-function onSubmitClick() {
-  if (!job.value)
+  if (candidate.isFavorite(job.value.id)) {
+    router.push('/favorites')
     return
-  if (!candidate.isFavorite(job.value.id)) {
-    candidate.toggleFavorite(job.value.id)
-    showToast('已自动收藏本岗位')
   }
-  router.push('/submit')
+  candidate.toggleFavorite(job.value.id)
+  showToast('已加入意向单')
 }
 </script>
 
@@ -98,17 +92,11 @@ function onSubmitClick() {
     </van-cell-group>
 
     <van-action-bar v-if="job.status === 'open'" placeholder safe-area-inset-bottom>
-      <van-action-bar-icon
-        :icon="candidate.isFavorite(job.id) ? 'like' : 'like-o'"
-        :color="candidate.isFavorite(job.id) ? '#ee0a24' : undefined"
-        :text="candidate.isFavorite(job.id) ? '已收藏' : '收藏'"
-        @click="onToggleFavorite"
-      />
-      <van-action-bar-icon icon="star-o" text="收藏列表" :badge="validFavoritesCount || undefined" to="/favorites" />
+      <van-action-bar-icon icon="cart-o" text="意向单" :badge="validFavoritesCount || undefined" to="/favorites" />
       <van-action-bar-button
-        type="danger"
-        text="提交意向"
-        @click="onSubmitClick"
+        :type="candidate.isFavorite(job.id) ? 'warning' : 'danger'"
+        :text="candidate.isFavorite(job.id) ? '已加入，查看意向单' : '加入意向单'"
+        @click="onAddToShortlist"
       />
     </van-action-bar>
   </template>

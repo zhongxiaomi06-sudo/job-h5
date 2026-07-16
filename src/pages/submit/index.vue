@@ -22,7 +22,7 @@ const contactPattern = /^(1[3-9]\d{9}|[a-z][\w-]{5,19})$/i
 
 async function onSubmit() {
   if (!favoriteJobs.value.length) {
-    showToast('请先收藏岗位')
+    showToast('请先把岗位加入意向单')
     return
   }
   submitting.value = true

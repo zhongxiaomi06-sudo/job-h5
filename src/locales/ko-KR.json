@@ -5,7 +5,7 @@
   },
   "navbar": {
     "Home": "채용 공고",
-    "Favorites": "저장됨",
+    "Favorites": "나의 지원 목록",
     "JobDetail": "공고 상세",
     "Submit": "지원하기",
     "Success": "제출 완료",
@@ -15,6 +15,6 @@
   },
   "tabbar": {
     "home": "홈",
-    "favorites": "저장"
+    "favorites": "지원 목록"
   }
 }

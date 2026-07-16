@@ -5,7 +5,7 @@
   },
   "navbar": {
     "Home": "Open Positions",
-    "Favorites": "Saved",
+    "Favorites": "My Shortlist",
     "JobDetail": "Job Detail",
     "Submit": "Submit Interest",
     "Success": "Submitted",
@@ -15,6 +15,6 @@
   },
   "tabbar": {
     "home": "Home",
-    "favorites": "Saved"
+    "favorites": "Shortlist"
   }
 }

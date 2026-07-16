@@ -10,7 +10,7 @@ const favoriteJobs = computed(() =>
 </script>
 
 <template>
-  <van-empty v-if="!favoriteJobs.length" description="还没有收藏岗位，去首页看看吧">
+  <van-empty v-if="!favoriteJobs.length" description="意向单还是空的，去首页挑挑岗位吧">
     <van-button round type="primary" to="/">
       浏览岗位
     </van-button>
@@ -43,7 +43,7 @@ const favoriteJobs = computed(() =>
 
     <div class="submit-wrap">
       <van-button round block type="danger" to="/submit">
-        提交意向（{{ favoriteJobs.length }} 个岗位）
+        一键提交给猎头（{{ favoriteJobs.length }} 个岗位）
       </van-button>
     </div>
   </template>

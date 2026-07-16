@@ -70,10 +70,10 @@ function goDetail(id: string) {
           <van-button
             size="small"
             :type="candidate.isFavorite(job.id) ? 'warning' : 'default'"
-            :icon="candidate.isFavorite(job.id) ? 'like' : 'like-o'"
+            :icon="candidate.isFavorite(job.id) ? 'passed' : 'cart-o'"
             @click.stop="candidate.toggleFavorite(job.id)"
           >
-            {{ candidate.isFavorite(job.id) ? '已收藏' : '收藏' }}
+            {{ candidate.isFavorite(job.id) ? '已加入' : '加入意向单' }}
           </van-button>
         </template>
       </van-card>
