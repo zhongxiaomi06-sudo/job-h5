@@ -13,13 +13,16 @@ const md = new MarkdownIt({ breaks: true })
 const jobId = computed(() => String((route.params as Record<string, string>).id || ''))
 const job = computed(() => getJob(jobId.value))
 
+// 岗位不存在跳 404：watch 而非一次性判断，覆盖同组件参数跳转到无效 id 的场景
+watch(job, (j) => {
+  if (!j)
+    router.replace('/404')
+}, { immediate: true })
+
 /** 角标只统计仍然存在的岗位（避免下架岗位残留导致角标与列表不符） */
 const validFavoritesCount = computed(() =>
   candidate.favorites.filter(id => getJob(id)).length,
 )
-
-if (!job.value)
-  router.replace('/404')
 
 function render(text: string): string {
   return md.render(text)

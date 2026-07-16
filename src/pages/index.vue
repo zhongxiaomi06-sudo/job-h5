@@ -9,6 +9,9 @@ const candidate = useCandidateStore()
 const dept = ref('全部')
 const refreshing = ref(false)
 
+// 微信 iOS 下拉会触发系统横幅，与下拉刷新手势冲突；且数据为本地静态，刷新仅演示交互，微信内禁用
+const isWeChat = /MicroMessenger/i.test(navigator.userAgent)
+
 const deptOptions = computed(() => [
   { text: '全部部门', value: '全部' },
   ...departments.map(d => ({ text: d, value: d })),
@@ -42,7 +45,7 @@ function onToggleIntention(id: string) {
     <van-dropdown-item v-model="dept" :options="deptOptions" />
   </van-dropdown-menu>
 
-  <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
+  <van-pull-refresh v-model="refreshing" :disabled="isWeChat" @refresh="onRefresh">
     <div class="job-list">
       <van-card
         v-for="job in list"

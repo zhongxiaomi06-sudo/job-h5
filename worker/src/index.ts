@@ -1,6 +1,7 @@
 export interface Env {
   DB: D1Database
   ADMIN_TOKEN: string
+  IP_HASH_SALT?: string
 }
 
 const ALLOWED_ORIGINS = [
@@ -14,7 +15,9 @@ const DEDUP_WINDOW_MS = 60_000
 const LOG_RETENTION_MS = 30 * 86400_000 // 日志保留 30 天
 const RATE_LIMIT_PER_HOUR = 10 // 单 IP 每小时最多提交次数（防换 visitorId 灌水）
 const RATE_WINDOW_MS = 3600_000
-const IP_HASH_SALT = 'job-h5-rate-limit-v1:'
+// 盐默认值的仅用于本地 dev；生产通过 `wrangler secret put IP_HASH_SALT` 注入，
+// 避免源码公开后被预计算 IPv4 彩虹表反推 IP
+const DEFAULT_IP_HASH_SALT = 'job-h5-rate-limit-v1:'
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
@@ -47,12 +50,24 @@ async function writeLog(db: D1Database, type: string, detail: string) {
   }
 }
 
+/**
+ * 限流分桶：IPv6 用户取 /64 前缀（同一用户在前缀内可任意切换后缀地址，按整段计数防绕过）；
+ * 压缩形式无法可靠还原 /64 时退回完整地址（保持按单地址限流，不误伤）
+ */
+function ipBucket(ip: string): string {
+  if (!ip.includes(':'))
+    return ip
+  const head = ip.split('::')[0]
+  const groups = head.split(':').filter(Boolean)
+  return groups.length >= 4 ? groups.slice(0, 4).join(':') : ip
+}
+
 /** 客户端 IP 哈希（SHA-256 加盐）：用于限流计数，不落原始 IP */
-async function ipHash(request: Request): Promise<string> {
+async function ipHash(request: Request, salt: string): Promise<string> {
   const ip = request.headers.get('CF-Connecting-IP') || ''
   if (!ip)
     return ''
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(IP_HASH_SALT + ip))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ipBucket(ip)))
   return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
@@ -128,7 +143,7 @@ export default {
         const visitorId = clamp(body.visitorId, 64)
 
         // 限流：单 IP 每小时最多 RATE_LIMIT_PER_HOUR 次（防换 visitorId 灌水）
-        const ip = await ipHash(request)
+        const ip = await ipHash(request, env.IP_HASH_SALT || DEFAULT_IP_HASH_SALT)
         if (ip) {
           const ipRecent = await env.DB.prepare(
             'SELECT COUNT(*) AS c FROM intentions WHERE ip_hash = ? AND created_at > ?',
@@ -137,18 +152,16 @@ export default {
             return json({ error: '提交过于频繁，请稍后再试' }, 429, origin)
         }
 
-        // 幂等：同一访客 60 秒内重复提交返回已有记录
-        if (visitorId) {
-          const recent = await env.DB.prepare(
-            'SELECT id FROM intentions WHERE visitor_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1',
-          ).bind(visitorId, Date.now() - DEDUP_WINDOW_MS).first<{ id: string }>()
-          if (recent)
-            return json({ ok: true, id: recent.id, deduped: true }, 200, origin)
-        }
-
+        // 幂等：INSERT ... WHERE NOT EXISTS 原子完成「查重 + 写入」，
+        // 避免 SELECT-then-INSERT 并发下双写（双击/重试恰好并行）
         const id = crypto.randomUUID()
-        await env.DB.prepare(
-          'INSERT INTO intentions (id, visitor_id, name, contact, remark, jobs_json, user_agent, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        const now = Date.now()
+        const inserted = await env.DB.prepare(
+          `INSERT INTO intentions (id, visitor_id, name, contact, remark, jobs_json, user_agent, ip_hash, created_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM intentions WHERE ? <> '' AND visitor_id = ? AND created_at > ?
+           )`,
         ).bind(
           id,
           visitorId,
@@ -158,8 +171,22 @@ export default {
           JSON.stringify(jobs),
           clamp(request.headers.get('User-Agent'), 300),
           ip,
-          Date.now(),
+          now,
+          visitorId,
+          visitorId,
+          now - DEDUP_WINDOW_MS,
         ).run()
+
+        // 未写入即命中 60 秒幂等窗口：返回已有记录 id
+        if (!inserted.meta.changes) {
+          const recent = await env.DB.prepare(
+            'SELECT id FROM intentions WHERE visitor_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1',
+          ).bind(visitorId, now - DEDUP_WINDOW_MS).first<{ id: string }>()
+          if (recent)
+            return json({ ok: true, id: recent.id, deduped: true }, 200, origin)
+          // 理论上不可达：NOT EXISTS 拦截说明必有匹配行；走到这里按异常处理
+          throw new Error('dedup insert skipped but no recent row found')
+        }
 
         await writeLog(env.DB, 'submit', `${name}(${maskContact(contact)}) 提交了 ${jobs.length} 个岗位意向`)
 

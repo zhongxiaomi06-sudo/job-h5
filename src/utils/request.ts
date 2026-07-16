@@ -1,6 +1,7 @@
 import type { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import axios from 'axios'
 import { showNotify } from 'vant'
+import { safeStorage } from '@/utils/safe-storage'
 // Token 在 localStorage 中的 key（后端登录接入后使用）
 const STORAGE_TOKEN_KEY = 'access_token'
 
@@ -41,7 +42,7 @@ function errorHandler(error: RequestError): Promise<any> {
 
 // 请求拦截器
 function requestHandler(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig | Promise<InternalAxiosRequestConfig> {
-  const savedToken = localStorage.getItem(STORAGE_TOKEN_KEY)
+  const savedToken = safeStorage.getItem(STORAGE_TOKEN_KEY)
   // 如果 token 存在
   // 让每个请求携带自定义 token, 请根据实际情况修改
   if (savedToken)

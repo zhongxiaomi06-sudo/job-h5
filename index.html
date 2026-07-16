@@ -8,10 +8,15 @@
     <meta name="msapplication-TileColor" content="#f6d2d2" />
     <script>
       ;(function () {
-        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-        const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
-        if (setting === 'dark' || (prefersDark && setting !== 'light'))
-          document.documentElement.classList.toggle('dark', true)
+        // try/catch：iOS 隐私模式等场景 localStorage 抛 SecurityError，此时按亮色渲染即可
+        try {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
+          if (setting === 'dark' || (prefersDark && setting !== 'light'))
+            document.documentElement.classList.toggle('dark', true)
+        } catch (e) {
+          /* 存储不可用，忽略 */
+        }
       })()
     </script>
   </head>

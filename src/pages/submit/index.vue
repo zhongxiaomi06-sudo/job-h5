@@ -19,12 +19,19 @@ const favoriteJobs = computed(() =>
   candidate.favorites.map(id => getJob(id)).filter(Boolean),
 )
 
-// 手机号（11 位）或微信号（字母开头 6-20 位）
+// 手机号（11 位）或微信号（字母开头 6-20 位，可含数字/下划线/减号）
 const contactPattern = /^(1[3-9]\d{9}|[a-z][\w-]{5,19})$/i
+
+// 与后端 worker/src/index.ts 的 jobs.slice(0, 20) 上限保持一致，超限提前拦截
+const MAX_JOBS_PER_SUBMIT = 20
 
 async function onSubmit() {
   if (!favoriteJobs.value.length) {
     showToast('请先把岗位加入意向单')
+    return
+  }
+  if (favoriteJobs.value.length > MAX_JOBS_PER_SUBMIT) {
+    showToast(`单次最多提交 ${MAX_JOBS_PER_SUBMIT} 个岗位，请先移除部分岗位`)
     return
   }
   submitting.value = true
@@ -80,7 +87,7 @@ async function onSubmit() {
       </van-button>
     </van-empty>
 
-    <template v-else>
+    <template v-else-if="favoriteJobs.length">
       <van-notice-bar
         left-icon="info-o"
         text="提交后，猎头将收到你感兴趣的全部岗位并与你联系"

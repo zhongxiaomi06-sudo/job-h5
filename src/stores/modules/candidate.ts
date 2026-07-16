@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { safeStorage } from '@/utils/safe-storage'
 
 export interface Intention {
   id: string
@@ -89,9 +90,10 @@ const useCandidateStore = defineStore('candidate', () => {
     window.addEventListener('storage', (e) => {
       if (e.key !== 'candidate')
         return
-      // 其他标签页清空 localStorage：意向单同步清空，保持一致
+      // 其他标签页清空 localStorage：意向单与访客身份同步重置，保持一致
       if (!e.newValue) {
         favorites.value = []
+        visitorId.value = ''
         return
       }
       try {
@@ -120,6 +122,8 @@ const useCandidateStore = defineStore('candidate', () => {
   // 隐私：intentions 含姓名/联系方式，不持久化，仅存内存
   persist: {
     pick: ['visitorId', 'favorites'],
+    // 隐私模式等 localStorage 抛错场景兜底为内存态，避免水合/写入异常白屏
+    storage: safeStorage,
     // 水合后类型守卫：localStorage 被手工写入类型错误的合法 JSON 时
     // （如 {"favorites":"abc"}），不校验会导致 .filter/.includes 抛错整站白屏
     afterHydrate(ctx) {

@@ -4,6 +4,7 @@ import zhCN from 'vant/es/locale/lang/zh-CN'
 import koKR from 'vant/es/locale/lang/ko-KR'
 import { Locale } from 'vant'
 import type { PickerColumn } from 'vant'
+import { safeStorage } from '@/utils/safe-storage'
 
 const FALLBACK_LOCALE = 'zh-CN'
 
@@ -45,7 +46,7 @@ async function setLang(lang: string, i18n: I18n) {
   await loadLocaleMsg(lang, i18n)
 
   document.querySelector('html').setAttribute('lang', lang)
-  localStorage.setItem('language', lang)
+  safeStorage.setItem('language', lang)
   i18n.global.locale.value = lang
 
   // 设置 vant 组件语言包
@@ -62,7 +63,7 @@ async function loadLocaleMsg(locale: string, i18n: I18n) {
 // 产品与岗位内容均为中文，不跟随浏览器语言切换（避免外文案骨架+中文内容的混搭）；
 // 仅接受显式设置过的语言（localStorage），否则一律 zh-CN
 function getI18nLocale() {
-  const storedLocale = localStorage.getItem('language')
+  const storedLocale = safeStorage.getItem('language')
 
   const langs = languageColumns.map(v => v.value as string)
 
