@@ -43,7 +43,8 @@ function setupI18n() {
 }
 
 async function setLang(lang: string, i18n: I18n) {
-  await loadLocaleMsg(lang, i18n)
+  if (!await loadLocaleMsg(lang, i18n))
+    return
 
   document.querySelector('html').setAttribute('lang', lang)
   safeStorage.setItem('language', lang)
@@ -53,10 +54,16 @@ async function setLang(lang: string, i18n: I18n) {
   Locale.use(lang, vantLocales[lang])
 }
 
-// 加载本地语言包
-async function loadLocaleMsg(locale: string, i18n: I18n) {
-  const messages = await import(`../locales/${locale}.json`)
-  i18n.global.setLocaleMessage(locale, messages.default)
+// 加载本地语言包；失败（如发版后旧 hash chunk 404）返回 false，调用方保持当前语言
+async function loadLocaleMsg(locale: string, i18n: I18n): Promise<boolean> {
+  try {
+    const messages = await import(`../locales/${locale}.json`)
+    i18n.global.setLocaleMessage(locale, messages.default)
+    return true
+  }
+  catch {
+    return false
+  }
 }
 
 // 获取当前语言对应的语言包名称

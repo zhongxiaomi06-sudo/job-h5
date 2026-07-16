@@ -5,7 +5,7 @@ import NProgress from 'nprogress'
 import 'nprogress/nprogress.css'
 
 import type { EnhancedRouteLocation } from './types'
-import { useCandidateStore, useRouteCacheStore } from '@/stores'
+import { useCandidateStore } from '@/stores'
 
 import setPageTitle from '@/utils/set-page-title'
 
@@ -20,14 +20,17 @@ const router = createRouter({
 if (import.meta.hot)
   handleHotUpdate(router)
 
+// 发版后旧页面请求已淘汰的 hash chunk（懒加载页面/语言包）会 404，
+// 此时刷新页面让 SW 提供新版本，避免路由导航失败白屏
+router.onError((error) => {
+  if (/loading chunk|dynamically imported module|failed to fetch/i.test(error.message))
+    window.location.reload()
+})
+
 router.beforeEach((to: EnhancedRouteLocation) => {
   NProgress.start()
 
-  const routeCacheStore = useRouteCacheStore()
   const candidate = useCandidateStore()
-
-  // Route cache
-  routeCacheStore.addRoute(to)
 
   // Set page title
   setPageTitle(to.name)

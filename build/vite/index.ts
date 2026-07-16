@@ -2,7 +2,6 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import process from 'node:process'
 import { unheadVueComposablesImports } from '@unhead/vue'
-import legacy from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
 import UnoCSS from 'unocss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
@@ -80,10 +79,6 @@ export function createVitePlugins(mode: string) {
       include: resolve(dirname(fileURLToPath(import.meta.url)), '../../src/locales/**'),
     }),
 
-    legacy({
-      targets: ['defaults', 'not IE 11'],
-    }),
-
     // https://github.com/antfu/unocss
     // see uno.config.ts for config
     UnoCSS(),
@@ -97,11 +92,17 @@ export function createVitePlugins(mode: string) {
     // https://github.com/antfu/vite-plugin-pwa
     VitePWA({
       registerType: 'autoUpdate',
+      // 必须为 'script'：injectRegister 默认 'auto' 时插件会强制 skipWaiting/clientsClaim=true
+      // （覆盖用户配置），新 SW 立即接管清掉旧 precache，会话中旧页面请求懒加载 chunk 即 404 白屏
+      injectRegister: 'script',
       includeAssets: ['favicon.svg', 'safari-pinned-tab.svg'],
       workbox: {
-        // 新版发布后立即激活并接管页面，用户下次交互即拿到最新资源
-        skipWaiting: true,
-        clientsClaim: true,
+        // 显式关闭 skipWaiting/clientsClaim（vite-plugin-pwa 默认开启）：
+        // 新 SW 立即接管会清掉旧 precache，会话中的旧页面再请求懒加载 chunk
+        // （路由/语言包，文件名带 hash）即 404 白屏。关闭后旧 SW 服务旧页面
+        // 直到标签页关闭，下次冷启动换新版本
+        skipWaiting: false,
+        clientsClaim: false,
         // 缺失的静态 chunk 不走 SPA 回退（避免离线时拿到 HTML 而非 reject 导致白屏）
         navigateFallbackDenylist: [/^\/assets\//],
         // API 请求显式声明不走缓存（防御未来 workbox 默认策略变化）
@@ -116,6 +117,7 @@ export function createVitePlugins(mode: string) {
         name: '在招岗位',
         short_name: '在招岗位',
         description: '随时浏览在招岗位，把感兴趣的职位加入意向单，一键提交给猎头',
+        lang: 'zh-CN',
         theme_color: '#ffffff',
         display: 'standalone',
         start_url: '/',

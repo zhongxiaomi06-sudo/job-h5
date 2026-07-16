@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { jobs } from '@/data/jobs'
-import { useCandidateStore, useRouteCacheStore } from '@/stores'
+import { useCandidateStore } from '@/stores'
 
 const { t } = useI18n()
 
@@ -31,12 +31,6 @@ useHead({
   ],
 })
 
-const routeCacheStore = useRouteCacheStore()
-
-const keepAliveRouteNames = computed(() => {
-  return routeCacheStore.routeCaches
-})
-
 const mode = computed(() => {
   return isDark.value ? 'dark' : 'light'
 })
@@ -47,9 +41,7 @@ const mode = computed(() => {
     <nav-bar />
     <router-view v-slot="{ Component }">
       <section class="app-wrapper">
-        <keep-alive :include="keepAliveRouteNames">
-          <component :is="Component" />
-        </keep-alive>
+        <component :is="Component" />
       </section>
     </router-view>
     <tab-bar />
