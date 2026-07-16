@@ -59,13 +59,17 @@ async function loadLocaleMsg(locale: string, i18n: I18n) {
 }
 
 // 获取当前语言对应的语言包名称
+// 产品与岗位内容均为中文，不跟随浏览器语言切换（避免外文案骨架+中文内容的混搭）；
+// 仅接受显式设置过的语言（localStorage），否则一律 zh-CN
 function getI18nLocale() {
-  const storedLocale = localStorage.getItem('language') || navigator.language
+  const storedLocale = localStorage.getItem('language')
 
   const langs = languageColumns.map(v => v.value as string)
 
   // 存在当前语言的语言包 或 存在当前语言的任意地区的语言包
-  const foundLocale = langs.find(v => v === storedLocale || v.indexOf(storedLocale) === 0)
+  const foundLocale = storedLocale
+    ? langs.find(v => v === storedLocale || v.indexOf(storedLocale) === 0)
+    : undefined
 
   // 若未找到，则使用 默认语言包
   const locale = foundLocale || FALLBACK_LOCALE

@@ -32,7 +32,7 @@ router.beforeEach((to: EnhancedRouteLocation) => {
   // Set page title
   setPageTitle(to.name)
 
-  // 匿名访客 ID（收藏/提交意向用，无需登录）
+  // 匿名访客 ID（意向单/提交意向用，无需登录）
   candidate.ensureVisitorId()
 })
 

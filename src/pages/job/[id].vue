@@ -9,8 +9,9 @@ const router = useRouter()
 const candidate = useCandidateStore()
 const md = new MarkdownIt({ breaks: true })
 
-const jobId = String((route.params as Record<string, string>).id || '')
-const job = computed(() => getJob(jobId))
+// 响应式取参：防止未来同组件参数跳转（如 /job/a → /job/b）时拿到旧 id
+const jobId = computed(() => String((route.params as Record<string, string>).id || ''))
+const job = computed(() => getJob(jobId.value))
 
 /** 角标只统计仍然存在的岗位（避免下架岗位残留导致角标与列表不符） */
 const validFavoritesCount = computed(() =>
@@ -58,6 +59,7 @@ function onAddToShortlist() {
 
     <van-notice-bar
       v-if="job.status === 'paused'"
+      class="paused-notice"
       left-icon="warning-o"
       color="#ed6a0c"
       background="#fffbe8"

@@ -12,6 +12,8 @@ const name = ref('')
 const contact = ref('')
 const remark = ref('')
 const submitting = ref(false)
+// 提交成功后置位：favorites 被清空时避免空态在跳转成功页前闪一帧
+const submitted = ref(false)
 
 const favoriteJobs = computed(() =>
   candidate.favorites.map(id => getJob(id)).filter(Boolean),
@@ -48,12 +50,13 @@ async function onSubmit() {
       contact: contact.value.trim(),
       remark: remark.value.trim(),
     })
+    submitted.value = true
     router.replace('/submit/success')
   }
   catch (e) {
     const err = e as AxiosError<{ error?: string }>
     if (err.code === 'ECONNABORTED') {
-      // 超时：请求可能已到达服务端（60 秒幂等保护，重试不会重复入库）
+      // 超时：请求可能已到达服务端（服务端 60 秒幂等窗口保护，重试不会重复入库）
       showToast('网络较慢：若已提交请勿重复操作，重试是安全的')
     }
     else {
@@ -66,12 +69,12 @@ async function onSubmit() {
   }
 }
 
-// 没有收藏时渲染空态（见模板），不做强制跳转，避免返回键场景闪跳
+// 意向单为空时渲染空态（见模板），不做强制跳转，避免返回键场景闪跳
 </script>
 
 <template>
   <div class="submit-page">
-    <van-empty v-if="!favoriteJobs.length" description="还没有选择岗位">
+    <van-empty v-if="!favoriteJobs.length && !submitted" description="还没有选择岗位">
       <van-button round type="primary" to="/">
         去浏览岗位
       </van-button>

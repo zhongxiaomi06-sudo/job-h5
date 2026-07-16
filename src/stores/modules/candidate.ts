@@ -10,8 +10,8 @@ export interface Intention {
 }
 
 /**
- * 候选人侧状态：匿名 visitorId + 收藏列表 + 已提交意向。
- * 全部持久化到 localStorage，无需注册登录。
+ * 候选人侧状态：匿名 visitorId + 意向单（已选岗位 id 列表）+ 已提交意向。
+ * visitorId 与意向单持久化到 localStorage，无需注册登录。
  * 后端就绪后：favorites 同步到 POST/DELETE /api/favorites，
  * submit 改为 POST /api/intentions。
  */
@@ -47,6 +47,15 @@ const useCandidateStore = defineStore('candidate', () => {
       favorites.value.splice(idx, 1)
   }
 
+  /**
+   * 清理意向单里已失效的岗位 id（如下架岗位），避免幽灵条目永远残留在 localStorage。
+   * 注意：当前岗位为静态数据；将来岗位改为接口异步加载后，需在岗位数据就绪后再调用。
+   */
+  function pruneFavorites(validIds: string[]) {
+    const valid = new Set(validIds)
+    favorites.value = favorites.value.filter(id => valid.has(id))
+  }
+
   function submit(payload: { name: string, contact: string, remark: string }): Intention {
     ensureVisitorId()
     const intention: Intention = {
@@ -65,11 +74,16 @@ const useCandidateStore = defineStore('candidate', () => {
     return intention
   }
 
-  // 多标签页同步：其他标签页修改收藏/visitorId 后实时同步
+  // 多标签页同步：其他标签页修改意向单/visitorId 后实时同步
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', (e) => {
-      if (e.key !== 'candidate' || !e.newValue)
+      if (e.key !== 'candidate')
         return
+      // 其他标签页清空 localStorage：意向单同步清空，保持一致
+      if (!e.newValue) {
+        favorites.value = []
+        return
+      }
       try {
         const data = JSON.parse(e.newValue)
         if (Array.isArray(data.favorites))
@@ -89,6 +103,7 @@ const useCandidateStore = defineStore('candidate', () => {
     isFavorite,
     toggleFavorite,
     removeFavorite,
+    pruneFavorites,
     submit,
   }
 }, {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showToast } from 'vant'
 import { departments, jobs } from '@/data/jobs'
 import { useCandidateStore } from '@/stores'
 
@@ -28,6 +29,11 @@ function onRefresh() {
 
 function goDetail(id: string) {
   router.push(`/job/${id}`)
+}
+
+function onToggleIntention(id: string) {
+  const added = candidate.toggleFavorite(id)
+  showToast(added ? '已加入意向单' : '已移出意向单')
 }
 </script>
 
@@ -71,7 +77,7 @@ function goDetail(id: string) {
             size="small"
             :type="candidate.isFavorite(job.id) ? 'warning' : 'default'"
             :icon="candidate.isFavorite(job.id) ? 'passed' : 'cart-o'"
-            @click.stop="candidate.toggleFavorite(job.id)"
+            @click.stop="onToggleIntention(job.id)"
           >
             {{ candidate.isFavorite(job.id) ? '已加入' : '加入意向单' }}
           </van-button>
