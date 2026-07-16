@@ -12,15 +12,20 @@ const ALLOWED_ORIGINS = [
 const MAX_BODY_BYTES = 64 * 1024
 const DEDUP_WINDOW_MS = 60_000
 const LOG_RETENTION_MS = 30 * 86400_000 // 日志保留 30 天
+const RATE_LIMIT_PER_HOUR = 10 // 单 IP 每小时最多提交次数（防换 visitorId 灌水）
+const RATE_WINDOW_MS = 3600_000
+const IP_HASH_SALT = 'job-h5-rate-limit-v1:'
 
 function corsHeaders(origin: string | null): Record<string, string> {
-  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
-  return {
-    'Access-Control-Allow-Origin': allowed,
+  const headers: Record<string, string> = {
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
     'Vary': 'Origin',
   }
+  // 仅白名单 Origin 返回 ACAO；非白名单的浏览器请求拿不到 ACAO，会被浏览器拦截
+  if (origin && ALLOWED_ORIGINS.includes(origin))
+    headers['Access-Control-Allow-Origin'] = origin
+  return headers
 }
 
 function json(data: unknown, status: number, origin: string | null): Response {
@@ -34,10 +39,21 @@ async function writeLog(db: D1Database, type: string, detail: string) {
   await db.prepare('INSERT INTO logs (type, detail, created_at) VALUES (?, ?, ?)')
     .bind(type, detail.slice(0, 2000), Date.now())
     .run()
-  // 顺手清理过期日志（低频写入场景成本可忽略）
-  await db.prepare('DELETE FROM logs WHERE created_at < ?')
-    .bind(Date.now() - LOG_RETENTION_MS)
-    .run()
+  // 1/20 概率顺手清理过期日志：避免高频写入（如遭灌水）时 DELETE 放大成本
+  if (Math.random() < 0.05) {
+    await db.prepare('DELETE FROM logs WHERE created_at < ?')
+      .bind(Date.now() - LOG_RETENTION_MS)
+      .run()
+  }
+}
+
+/** 客户端 IP 哈希（SHA-256 加盐）：用于限流计数，不落原始 IP */
+async function ipHash(request: Request): Promise<string> {
+  const ip = request.headers.get('CF-Connecting-IP') || ''
+  if (!ip)
+    return ''
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(IP_HASH_SALT + ip))
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
 function isAdmin(request: Request, env: Env): boolean {
@@ -111,6 +127,16 @@ export default {
 
         const visitorId = clamp(body.visitorId, 64)
 
+        // 限流：单 IP 每小时最多 RATE_LIMIT_PER_HOUR 次（防换 visitorId 灌水）
+        const ip = await ipHash(request)
+        if (ip) {
+          const ipRecent = await env.DB.prepare(
+            'SELECT COUNT(*) AS c FROM intentions WHERE ip_hash = ? AND created_at > ?',
+          ).bind(ip, Date.now() - RATE_WINDOW_MS).first<{ c: number }>()
+          if ((ipRecent?.c ?? 0) >= RATE_LIMIT_PER_HOUR)
+            return json({ error: '提交过于频繁，请稍后再试' }, 429, origin)
+        }
+
         // 幂等：同一访客 60 秒内重复提交返回已有记录
         if (visitorId) {
           const recent = await env.DB.prepare(
@@ -122,7 +148,7 @@ export default {
 
         const id = crypto.randomUUID()
         await env.DB.prepare(
-          'INSERT INTO intentions (id, visitor_id, name, contact, remark, jobs_json, user_agent, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO intentions (id, visitor_id, name, contact, remark, jobs_json, user_agent, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         ).bind(
           id,
           visitorId,
@@ -131,6 +157,7 @@ export default {
           remark,
           JSON.stringify(jobs),
           clamp(request.headers.get('User-Agent'), 300),
+          ip,
           Date.now(),
         ).run()
 

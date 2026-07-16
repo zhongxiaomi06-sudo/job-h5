@@ -109,6 +109,14 @@ function onToggleIntention(id: string) {
   font-weight: 600;
 }
 
+/* 长标题省略号截断，避免挤压薪资导致整行溢出 */
+.job-title > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .job-salary {
   color: #ee0a24;
   font-size: 14px;

@@ -38,6 +38,14 @@ router.beforeEach((to: EnhancedRouteLocation) => {
 
 router.afterEach(() => {
   NProgress.done()
+  // 焦点管理：切页后焦点移到页面标题，屏幕阅读器/键盘用户无需从头 Tab
+  nextTick(() => {
+    const el = document.querySelector<HTMLElement>('.van-nav-bar__title')
+    if (el) {
+      el.setAttribute('tabindex', '-1')
+      el.focus({ preventScroll: true })
+    }
+  })
 })
 
 export default router

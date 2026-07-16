@@ -102,6 +102,8 @@ export function createVitePlugins(mode: string) {
         // 新版发布后立即激活并接管页面，用户下次交互即拿到最新资源
         skipWaiting: true,
         clientsClaim: true,
+        // 缺失的静态 chunk 不走 SPA 回退（避免离线时拿到 HTML 而非 reject 导致白屏）
+        navigateFallbackDenylist: [/^\/assets\//],
         // API 请求显式声明不走缓存（防御未来 workbox 默认策略变化）
         runtimeCaching: [
           {
@@ -113,7 +115,11 @@ export function createVitePlugins(mode: string) {
       manifest: {
         name: '在招岗位',
         short_name: '在招岗位',
+        description: '随时浏览在招岗位，把感兴趣的职位加入意向单，一键提交给猎头',
         theme_color: '#ffffff',
+        display: 'standalone',
+        start_url: '/',
+        scope: '/',
         icons: [
           {
             src: '/pwa-192x192.png',
