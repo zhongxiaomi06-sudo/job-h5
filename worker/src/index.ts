@@ -71,10 +71,27 @@ async function ipHash(request: Request, salt: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
-function isAdmin(request: Request, env: Env): boolean {
+/** 管理鉴权：严格 Bearer 格式 + 双哈希常量时间比较（防时序侧信道） */
+async function isAdmin(request: Request, env: Env): Promise<boolean> {
+  if (!env.ADMIN_TOKEN)
+    return false
   const auth = request.headers.get('Authorization') || ''
-  const token = auth.replace(/^Bearer\s+/i, '')
-  return !!env.ADMIN_TOKEN && token === env.ADMIN_TOKEN
+  const m = auth.match(/^Bearer (.+)$/i)
+  if (!m)
+    return false
+  const token = m[1].trim()
+  if (token.length !== env.ADMIN_TOKEN.length)
+    return false
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)),
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.ADMIN_TOKEN)),
+  ])
+  const va = new Uint8Array(a)
+  const vb = new Uint8Array(b)
+  let diff = 0
+  for (let i = 0; i < va.length; i++)
+    diff |= va[i] ^ vb[i]
+  return diff === 0
 }
 
 function clamp(str: unknown, max: number): string {
@@ -201,21 +218,25 @@ export default {
 
     // 管理端：意向列表
     if (url.pathname === '/api/admin/intentions' && request.method === 'GET') {
-      if (!isAdmin(request, env))
+      if (!(await isAdmin(request, env)))
         return json({ error: '未授权' }, 401, origin)
 
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 100)
       const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0)
-      const { results } = await env.DB.prepare(
-        'SELECT id, visitor_id, name, contact, remark, jobs_json, created_at FROM intentions ORDER BY created_at DESC LIMIT ? OFFSET ?',
-      ).bind(limit, offset).all()
+      const [{ results }, total] = await Promise.all([
+        env.DB.prepare(
+          'SELECT id, visitor_id, name, contact, remark, jobs_json, created_at FROM intentions ORDER BY created_at DESC LIMIT ? OFFSET ?',
+        ).bind(limit, offset).all(),
+        env.DB.prepare('SELECT COUNT(*) AS c FROM intentions').first<{ c: number }>(),
+      ])
 
-      return json({ ok: true, list: results }, 200, origin)
+      const count = total?.c ?? 0
+      return json({ ok: true, list: results, total: count, hasMore: offset + results.length < count }, 200, origin)
     }
 
     // 管理端：统计
     if (url.pathname === '/api/admin/stats' && request.method === 'GET') {
-      if (!isAdmin(request, env))
+      if (!(await isAdmin(request, env)))
         return json({ error: '未授权' }, 401, origin)
 
       const total = await env.DB.prepare('SELECT COUNT(*) AS c FROM intentions').first<{ c: number }>()

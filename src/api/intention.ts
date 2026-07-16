@@ -39,10 +39,11 @@ export async function submitIntention(payload: IntentionPayload): Promise<{ ok: 
   return res
 }
 
-/** 管理端：意向列表 */
-export async function fetchIntentions(token: string): Promise<{ ok: boolean, list: IntentionRecord[], error?: string }> {
+/** 管理端：意向列表（分页） */
+export async function fetchIntentions(token: string, offset = 0, limit = 50): Promise<{ ok: boolean, list: IntentionRecord[], total?: number, hasMore?: boolean, error?: string }> {
   const res = await request.get('/admin/intentions', {
     headers: { Authorization: `Bearer ${token}` },
+    params: { offset, limit },
   })
   return res
 }

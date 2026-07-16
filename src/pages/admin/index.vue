@@ -33,48 +33,75 @@ function toggleReveal(id: string) {
     revealed.value.add(id)
 }
 
-function parseJobs(json: string): Array<{ id: string, title: string, salary?: string }> {
+function parseJobs(json: string): { ok: boolean, jobs: Array<{ id: string, title: string, salary?: string }> } {
   try {
-    return JSON.parse(json)
+    const arr = JSON.parse(json)
+    return Array.isArray(arr) ? { ok: true, jobs: arr } : { ok: false, jobs: [] }
   }
   catch {
-    return []
+    return { ok: false, jobs: [] }
   }
 }
 
 function formatTime(ts: number): string {
   const d = new Date(ts)
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+  const base = `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+  // 跨年记录补年份，避免无法区分
+  return d.getFullYear() === new Date().getFullYear() ? base : `${d.getFullYear()}-${base}`
+}
+
+function isUnauthorized(e: unknown): boolean {
+  return (e as AxiosError).response?.status === 401
+}
+
+function handleLoadError(e: unknown) {
+  if (isUnauthorized(e)) {
+    // 密码错误：清 token，退回登录
+    authed.value = false
+    sessionStorage.removeItem('admin_token')
+    showToast('密码错误')
+  }
+  else {
+    // 网络/服务器异常：保留 token 与页面，允许下拉重试
+    showToast('加载失败，请下拉刷新重试')
+  }
+}
+
+const listLoading = ref(false)
+const finished = ref(false)
+
+/** 分页加载（van-list 滚动触发；:immediate-check=false，首页由 loadData 显式触发） */
+async function loadMore() {
+  try {
+    const res = await fetchIntentions(token.value, list.value.length)
+    list.value.push(...res.list)
+    finished.value = !res.hasMore
+  }
+  catch (e) {
+    // 出错置为完成态，避免 van-list 触底死循环重试；用户可下拉刷新重载
+    finished.value = true
+    handleLoadError(e)
+  }
+  finally {
+    listLoading.value = false
+  }
 }
 
 async function loadData() {
   try {
-    const [listRes, statsRes] = await Promise.all([
-      fetchIntentions(token.value),
-      fetchStats(token.value),
-    ])
-    if (!listRes.ok || !statsRes.ok) {
-      throw new Error('unauthorized')
-    }
-    list.value = listRes.list
+    const statsRes = await fetchStats(token.value)
     stats.value = { total: statsRes.total, last24h: statsRes.last24h }
     logs.value = statsRes.logs
     authed.value = true
     sessionStorage.setItem('admin_token', token.value)
+    // 登录/刷新成功：重置列表并显式拉第一页
+    list.value = []
+    finished.value = false
+    await loadMore()
   }
   catch (e) {
-    const status = (e as AxiosError).response?.status
-    if (status === 401 || (e as Error).message === 'unauthorized') {
-      // 密码错误：清 token，退回登录
-      authed.value = false
-      sessionStorage.removeItem('admin_token')
-      showToast('密码错误')
-    }
-    else {
-      // 网络/服务器异常：保留 token 与页面，允许下拉重试
-      showToast('加载失败，请下拉刷新重试')
-    }
+    handleLoadError(e)
   }
   finally {
     loading.value = false
@@ -143,32 +170,45 @@ if (token.value)
     <van-tabs v-model:active="activeTab" sticky>
       <van-tab title="意向列表">
         <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
-          <van-empty v-if="!list.length" description="暂无提交" />
-          <van-cell-group
-            v-for="item in list"
-            :key="item.id"
-            inset
-            class="intention-card"
+          <van-empty v-if="!list.length && finished" description="暂无提交" />
+          <van-list
+            v-model:loading="listLoading"
+            :finished="finished"
+            finished-text="没有更多了"
+            :immediate-check="false"
+            @load="loadMore"
           >
-            <van-cell :title="item.name" :value="formatTime(item.created_at)" />
-            <van-cell
-              title="联系方式"
-              :value="revealed.has(item.id) ? item.contact : maskContact(item.contact)"
-              is-link
-              @click="toggleReveal(item.id)"
-            />
-            <van-cell v-if="item.remark" title="留言" :value="item.remark" />
-            <div class="jobs-wrap">
-              <van-tag
-                v-for="job in parseJobs(item.jobs_json)"
-                :key="job.id"
-                type="primary"
-                class="job-tag"
-              >
-                {{ job.title }} {{ job.salary || '' }}
-              </van-tag>
-            </div>
-          </van-cell-group>
+            <van-cell-group
+              v-for="item in list"
+              :key="item.id"
+              inset
+              class="intention-card"
+            >
+              <van-cell :title="item.name" :value="formatTime(item.created_at)" />
+              <van-cell
+                title="联系方式"
+                :value="revealed.has(item.id) ? item.contact : maskContact(item.contact)"
+                is-link
+                @click="toggleReveal(item.id)"
+              />
+              <van-cell v-if="item.remark" title="留言" :value="item.remark" />
+              <div class="jobs-wrap">
+                <template v-if="parseJobs(item.jobs_json).ok">
+                  <van-tag
+                    v-for="job in parseJobs(item.jobs_json).jobs"
+                    :key="job.id"
+                    type="primary"
+                    class="job-tag"
+                  >
+                    {{ job.title }} {{ job.salary || '' }}
+                  </van-tag>
+                </template>
+                <van-tag v-else type="warning" class="job-tag">
+                  岗位数据异常
+                </van-tag>
+              </div>
+            </van-cell-group>
+          </van-list>
         </van-pull-refresh>
       </van-tab>
 

@@ -1,15 +1,6 @@
-import type { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import type { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios'
 import axios from 'axios'
 import { showNotify } from 'vant'
-import { safeStorage } from '@/utils/safe-storage'
-// Token 在 localStorage 中的 key（后端登录接入后使用）
-const STORAGE_TOKEN_KEY = 'access_token'
-
-// 这里是用于设定请求后端时，所用的 Token KEY
-// 可以根据自己的需要修改，常见的如 Access-Token，Authorization
-// 需要注意的是，请尽量保证使用中横线`-` 来作为分隔符，
-// 避免被 nginx 等负载均衡器丢弃了自定义的请求头
-export const REQUEST_TOKEN_KEY = 'Access-Token'
 
 // 创建 axios 实例
 const request = axios.create({
@@ -39,20 +30,6 @@ function errorHandler(error: RequestError): Promise<any> {
   }
   return Promise.reject(error)
 }
-
-// 请求拦截器
-function requestHandler(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig | Promise<InternalAxiosRequestConfig> {
-  const savedToken = safeStorage.getItem(STORAGE_TOKEN_KEY)
-  // 如果 token 存在
-  // 让每个请求携带自定义 token, 请根据实际情况修改
-  if (savedToken)
-    config.headers[REQUEST_TOKEN_KEY] = savedToken
-
-  return config
-}
-
-// Add a request interceptor
-request.interceptors.request.use(requestHandler, errorHandler)
 
 // 响应拦截器
 function responseHandler(response: AxiosResponse) {

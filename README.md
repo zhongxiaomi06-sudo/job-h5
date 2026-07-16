@@ -26,9 +26,22 @@ https://job-h5.pages.dev
 ## 当前状态：已上线
 
 - 岗位数据：[src/data/jobs.ts](src/data/jobs.ts) 静态数据（后续可换 `GET /api/jobs`，结构不变）
-- 提交意向：`POST /api/intentions`（Cloudflare Worker + D1，代码在 [worker/](worker/)），60 秒幂等去重、联系方式日志脱敏
+- 提交意向：`POST /api/intentions`（Cloudflare Worker + D1，代码在 [worker/](worker/)），60 秒原子幂等去重、IP 限流（10 次/小时，哈希不落原始 IP）、联系方式日志脱敏
 - 微信分享：默认链接分享（自定义卡片需认证公众号 + Worker 签名接口，后续迭代）
 - 界面语言：中文（岗位内容面向中文候选人；en/ko 语言包保留在 src/locales/ 备用）
+
+## 岗位数据迁移到 API 的注意事项（改异步前必读）
+
+审计发现的「改异步第一天必爆」点，迁移时逐项处理：
+
+1. **详情页 404 误跳**：`src/pages/job/[id].vue` 的 `watch(job)` 需加 loaded 守卫（`loaded && !job` 才跳 404），否则深链/刷新在 loading 期间必误跳
+2. **pruneFavorites 误清**：`App.vue` 的调用必须移到岗位数据 fetch 成功之后，且接口返回空数组时跳过（防接口异常清空用户意向单）
+3. **角标闪烁**：`TabBar.vue` / `favorites` / `submit` 的 `getJob` 过滤在 loading 期间全部落空，角标与空态需加 loaded 前置判断
+4. **首页空态闪现**：`index.vue` 空态条件改为 `loaded && !list.length`，列表接 `van-skeleton`
+
+迁移顺序：worker 加 jobs 表 + `GET /api/jobs`（带 Cache-Control）→ 前端建 jobs store（list/loading/loaded + fetchJobs + getJob getter 保持签名）→ 改 6 个消费方 → SW 对 `/api/jobs` 加 StaleWhileRevalidate（`/api/intentions` 保持 NetworkOnly）→ 回归深链/离线/弱网后删 jobs.ts。
+
+另：岗位 JD 改后台录入后即为不可信输入，`[id].vue` 的 markdown-it 渲染前需串 DOMPurify（代码处已有安全红线注释）。
 
 ## 开发
 

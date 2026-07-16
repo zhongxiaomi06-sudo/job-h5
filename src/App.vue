@@ -5,7 +5,8 @@ import { useCandidateStore, useRouteCacheStore } from '@/stores'
 
 const { t } = useI18n()
 
-// 启动时清掉意向单里已失效的岗位 id（当前岗位为静态数据，改接口后需在数据就绪后再清理）
+// 启动时清掉意向单里已失效的岗位 id（当前岗位为静态数据；
+// 改接口异步加载后必须在数据就绪后再调用，且接口异常返回空数组时跳过——否则会误清用户意向单）
 const candidateStore = useCandidateStore()
 candidateStore.pruneFavorites(jobs.map(j => j.id))
 

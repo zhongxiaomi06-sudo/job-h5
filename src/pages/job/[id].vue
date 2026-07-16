@@ -16,7 +16,8 @@ const md = new MarkdownIt({ breaks: true })
 const jobId = computed(() => String((route.params as Record<string, string>).id || ''))
 const job = computed(() => getJob(jobId.value))
 
-// 岗位不存在跳 404：watch 而非一次性判断，覆盖同组件参数跳转到无效 id 的场景
+// 岗位不存在跳 404：watch 而非一次性判断，覆盖同组件参数跳转到无效 id 的场景。
+// 迁移警告：岗位改异步加载后必须加 loaded 守卫（loaded && !job 才跳），否则深链/刷新在 loading 期间必误跳 404
 watch(job, (j) => {
   if (!j)
     router.replace('/404')
