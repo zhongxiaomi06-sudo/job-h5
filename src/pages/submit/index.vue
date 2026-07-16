@@ -84,61 +84,61 @@ async function onSubmit() {
         wrapable
       />
 
-    <van-cell-group inset title="已选岗位" class="block">
-      <van-cell
-        v-for="job in favoriteJobs"
-        :key="job!.id"
-        :title="job!.title"
-        :value="job!.salary"
-      />
-    </van-cell-group>
-
-    <van-form class="block" @submit="onSubmit">
-      <van-cell-group inset title="联系方式">
-        <van-field
-          v-model="name"
-          name="name"
-          label="姓名"
-          placeholder="怎么称呼你"
-          maxlength="32"
-          :rules="[{ required: true, message: '请填写姓名' }]"
-        />
-        <van-field
-          v-model="contact"
-          name="contact"
-          label="手机/微信"
-          placeholder="手机号或微信号"
-          :rules="[
-            { required: true, message: '请填写手机号或微信号' },
-            { pattern: contactPattern, message: '格式不正确' },
-          ]"
-        />
-        <van-field
-          v-model="remark"
-          name="remark"
-          label="留言"
-          type="textarea"
-          rows="2"
-          autosize
-          placeholder="选填：期望薪资、可到岗时间等"
+      <van-cell-group inset title="已选岗位" class="block">
+        <van-cell
+          v-for="job in favoriteJobs"
+          :key="job!.id"
+          :title="job!.title"
+          :value="job!.salary"
         />
       </van-cell-group>
 
-      <div class="submit-btn-wrap">
-        <van-button
-          round
-          block
-          type="danger"
-          native-type="submit"
-          :loading="submitting"
-        >
-          提交意向（{{ favoriteJobs.length }} 个岗位）
-        </van-button>
-        <p class="privacy-note">
-          提交即同意我们收集你的姓名与联系方式，仅用于招聘联系
-        </p>
-      </div>
-    </van-form>
+      <van-form class="block" @submit="onSubmit">
+        <van-cell-group inset title="联系方式">
+          <van-field
+            v-model="name"
+            name="name"
+            label="姓名"
+            placeholder="怎么称呼你"
+            maxlength="32"
+            :rules="[{ required: true, message: '请填写姓名' }]"
+          />
+          <van-field
+            v-model="contact"
+            name="contact"
+            label="手机/微信"
+            placeholder="手机号或微信号"
+            :rules="[
+              { required: true, message: '请填写手机号或微信号' },
+              { pattern: contactPattern, message: '格式不正确' },
+            ]"
+          />
+          <van-field
+            v-model="remark"
+            name="remark"
+            label="留言"
+            type="textarea"
+            rows="2"
+            autosize
+            placeholder="选填：期望薪资、可到岗时间等"
+          />
+        </van-cell-group>
+
+        <div class="submit-btn-wrap">
+          <van-button
+            round
+            block
+            type="danger"
+            native-type="submit"
+            :loading="submitting"
+          >
+            提交意向（{{ favoriteJobs.length }} 个岗位）
+          </van-button>
+          <p class="privacy-note">
+            提交即同意我们收集你的姓名与联系方式，仅用于招聘联系
+          </p>
+        </div>
+      </van-form>
     </template>
   </div>
 </template>
