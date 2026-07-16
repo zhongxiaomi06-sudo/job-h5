@@ -25,7 +25,7 @@ const validFavoritesCount = computed(() =>
     <van-tabbar-item replace to="/">
       {{ $t('tabbar.home') }}
       <template #icon>
-        <div class="i-carbon:home" />
+        <div class="i-carbon:home" aria-hidden="true" />
       </template>
     </van-tabbar-item>
     <van-tabbar-item
@@ -35,7 +35,7 @@ const validFavoritesCount = computed(() =>
     >
       {{ $t('tabbar.favorites') }}
       <template #icon>
-        <div class="i-carbon:shopping-cart" />
+        <div class="i-carbon:shopping-cart" aria-hidden="true" />
       </template>
     </van-tabbar-item>
   </van-tabbar>

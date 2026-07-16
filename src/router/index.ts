@@ -43,6 +43,9 @@ router.afterEach(() => {
     const el = document.querySelector<HTMLElement>('.van-nav-bar__title')
     if (el) {
       el.setAttribute('tabindex', '-1')
+      // nav-bar 标题 div 补 heading 语义：切页后屏幕阅读器播报为"一级标题 + 页面名"
+      el.setAttribute('role', 'heading')
+      el.setAttribute('aria-level', '1')
       el.focus({ preventScroll: true })
     }
   })

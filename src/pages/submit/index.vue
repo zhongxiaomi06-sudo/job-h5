@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { AxiosError } from 'axios'
-import { showToast } from 'vant'
 import { submitIntention } from '@/api/intention'
 import { getJob } from '@/data/jobs'
 import { useCandidateStore } from '@/stores'
+import { toast } from '@/utils/announce'
 
 const router = useRouter()
 const candidate = useCandidateStore()
@@ -27,11 +27,11 @@ const MAX_JOBS_PER_SUBMIT = 20
 
 async function onSubmit() {
   if (!favoriteJobs.value.length) {
-    showToast('请先把岗位加入意向单')
+    toast('请先把岗位加入意向单')
     return
   }
   if (favoriteJobs.value.length > MAX_JOBS_PER_SUBMIT) {
-    showToast(`单次最多提交 ${MAX_JOBS_PER_SUBMIT} 个岗位，请先移除部分岗位`)
+    toast(`单次最多提交 ${MAX_JOBS_PER_SUBMIT} 个岗位，请先移除部分岗位`)
     return
   }
   submitting.value = true
@@ -64,11 +64,11 @@ async function onSubmit() {
     const err = e as AxiosError<{ error?: string }>
     if (err.code === 'ECONNABORTED') {
       // 超时：请求可能已到达服务端（服务端 60 秒幂等窗口保护，重试不会重复入库）
-      showToast('网络较慢：若已提交请勿重复操作，重试是安全的')
+      toast('网络较慢：若已提交请勿重复操作，重试是安全的')
     }
     else {
       const msg = err.response?.data?.error || '网络异常，请重试'
-      showToast(`提交失败：${msg}`)
+      toast(`提交失败：${msg}`)
     }
   }
   finally {
@@ -111,6 +111,7 @@ async function onSubmit() {
             label="姓名"
             placeholder="怎么称呼你"
             maxlength="32"
+            required
             :rules="[{ required: true, message: '请填写姓名' }]"
           />
           <van-field
@@ -118,6 +119,7 @@ async function onSubmit() {
             name="contact"
             label="手机/微信"
             placeholder="手机号或微信号"
+            required
             :rules="[
               { required: true, message: '请填写手机号或微信号' },
               { pattern: contactPattern, message: '格式不正确' },

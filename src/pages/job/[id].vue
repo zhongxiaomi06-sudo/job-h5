@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it'
-import { showToast } from 'vant'
 import { getJob } from '@/data/jobs'
 import { useCandidateStore } from '@/stores'
+import { toast } from '@/utils/announce'
 
 const route = useRoute()
 const router = useRouter()
 const candidate = useCandidateStore()
+// 安全红线：禁止开启 html:true、禁止引入未审计的 markdown-it 插件——
+// JD 将来改为后台录入后即为不可信输入，v-html 渲染依赖默认配置的 HTML 转义。
+// 接入后台录入时应在 render() 后再串一道 DOMPurify.sanitize 做纵深防御。
 const md = new MarkdownIt({ breaks: true })
 
 // 响应式取参：防止未来同组件参数跳转（如 /job/a → /job/b）时拿到旧 id
@@ -37,7 +40,7 @@ function onAddToShortlist() {
     return
   }
   candidate.toggleFavorite(job.value.id)
-  showToast('已加入意向单')
+  toast('已加入意向单')
 }
 </script>
 
@@ -119,7 +122,8 @@ function onAddToShortlist() {
 }
 
 .job-salary {
-  color: #ee0a24;
+  /* 17px 600 未达大字阈值（≥18.5px bold），仍需 4.5:1 对比度，#ee0a24 仅 4.0:1 */
+  color: #c8161e;
   font-size: 17px;
   font-weight: 600;
   margin-bottom: 6px;

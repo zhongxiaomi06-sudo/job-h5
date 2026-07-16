@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { getJob } from '@/data/jobs'
 import { useCandidateStore } from '@/stores'
+import { toast } from '@/utils/announce'
 
 const candidate = useCandidateStore()
 
 const favoriteJobs = computed(() =>
   candidate.favorites.map(id => getJob(id)).filter(Boolean),
 )
+
+/** 滑动删除的可见替代路径（WCAG 2.5.1）：屏幕阅读器/键盘/运动障碍用户无法依赖滑动手势 */
+function onRemove(id: string) {
+  candidate.removeFavorite(id)
+  toast('已移出意向单')
+}
 </script>
 
 <template>
@@ -27,6 +34,16 @@ const favoriteJobs = computed(() =>
         >
           <template #value>
             <span class="fav-salary">{{ job!.salary }}</span>
+            <van-icon
+              name="delete-o"
+              class="fav-delete"
+              role="button"
+              tabindex="0"
+              :aria-label="`删除 ${job!.title}`"
+              @click.stop="onRemove(job!.id)"
+              @keydown.enter.stop.prevent="onRemove(job!.id)"
+              @keydown.space.stop.prevent="onRemove(job!.id)"
+            />
           </template>
         </van-cell>
         <template #right>
@@ -35,7 +52,7 @@ const favoriteJobs = computed(() =>
             type="danger"
             text="删除"
             class="delete-btn"
-            @click="candidate.removeFavorite(job!.id)"
+            @click="onRemove(job!.id)"
           />
         </template>
       </van-swipe-cell>
@@ -57,8 +74,15 @@ const favoriteJobs = computed(() =>
 }
 
 .fav-salary {
-  color: #ee0a24;
+  /* 13px 小字白底需 ≥4.5:1 对比度（WCAG AA），#ee0a24 仅 4.0:1 */
+  color: #c8161e;
   font-size: 13px;
+}
+
+.fav-delete {
+  margin-left: 8px;
+  color: var(--van-text-color-2);
+  cursor: pointer;
 }
 
 .delete-btn {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { showToast } from 'vant'
 import { departments, jobs } from '@/data/jobs'
 import { useCandidateStore } from '@/stores'
+import { toast } from '@/utils/announce'
 
 const router = useRouter()
 const candidate = useCandidateStore()
@@ -36,7 +36,7 @@ function goDetail(id: string) {
 
 function onToggleIntention(id: string) {
   const added = candidate.toggleFavorite(id)
-  showToast(added ? '已加入意向单' : '已移出意向单')
+  toast(added ? '已加入意向单' : '已移出意向单')
 }
 </script>
 
@@ -51,7 +51,12 @@ function onToggleIntention(id: string) {
         v-for="job in list"
         :key="job.id"
         class="job-card"
+        role="button"
+        tabindex="0"
+        :aria-label="`${job.title}，${job.salary}，${job.dept}，${job.location}`"
         @click="goDetail(job.id)"
+        @keydown.enter.prevent="goDetail(job.id)"
+        @keydown.space.prevent="goDetail(job.id)"
       >
         <template #title>
           <div class="job-title">
@@ -121,7 +126,8 @@ function onToggleIntention(id: string) {
 }
 
 .job-salary {
-  color: #ee0a24;
+  /* 14px 小字白底需 ≥4.5:1 对比度（WCAG AA），#ee0a24 仅 4.0:1 */
+  color: #c8161e;
   font-size: 14px;
   white-space: nowrap;
   margin-left: 8px;

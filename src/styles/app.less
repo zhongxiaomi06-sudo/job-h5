@@ -25,6 +25,41 @@ html.dark {
   background: transparent;
 }
 
+/* WCAG AA 对比度：Vant 默认浅灰文字（#969799 / #c8c9cc）在白底下仅 2.85:1 / 1.6:1，
+   加深至 4.5:1 以上；深色模式由 van-config-provider 的 van-theme-dark 变量接管，不受影响 */
+:root {
+  --van-text-color-2: #6b6f76;
+  --van-text-color-3: #767880;
+}
+
+/* 视觉隐藏但可被屏幕阅读器读取（announce live region 用） */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 前庭障碍用户：系统开启减弱动态效果时，全站动画/过渡近乎即时完成，隐藏进度条 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  #nprogress {
+    display: none;
+  }
+}
+
 /* iOS：输入框字号 ≥16px，避免聚焦时页面自动缩放 */
 .van-field__control {
   font-size: 16px;
