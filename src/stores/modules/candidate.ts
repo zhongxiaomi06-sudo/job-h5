@@ -10,6 +10,16 @@ export interface Intention {
 }
 
 /**
+ * uuid 生成：crypto.randomUUID 只在安全上下文（HTTPS）存在，
+ * 老旧 WebView/HTTP 下回退随机串，避免 router.beforeEach 抛错白屏
+ */
+function uuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+    return crypto.randomUUID()
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+}
+
+/**
  * 候选人侧状态：匿名 visitorId + 意向单（已选岗位 id 列表）+ 已提交意向。
  * visitorId 与意向单持久化到 localStorage，无需注册登录。
  * 后端就绪后：favorites 同步到 POST/DELETE /api/favorites，
@@ -22,7 +32,7 @@ const useCandidateStore = defineStore('candidate', () => {
 
   function ensureVisitorId(): string {
     if (!visitorId.value)
-      visitorId.value = crypto.randomUUID()
+      visitorId.value = uuid()
     return visitorId.value
   }
 
@@ -59,7 +69,7 @@ const useCandidateStore = defineStore('candidate', () => {
   function submit(payload: { name: string, contact: string, remark: string }): Intention {
     ensureVisitorId()
     const intention: Intention = {
-      id: crypto.randomUUID(),
+      id: uuid(),
       name: payload.name,
       contact: payload.contact,
       remark: payload.remark,
@@ -86,7 +96,7 @@ const useCandidateStore = defineStore('candidate', () => {
       }
       try {
         const data = JSON.parse(e.newValue)
-        if (Array.isArray(data.favorites))
+        if (Array.isArray(data.favorites) && data.favorites.every((id: unknown) => typeof id === 'string'))
           favorites.value = data.favorites
         if (typeof data.visitorId === 'string')
           visitorId.value = data.visitorId
@@ -110,6 +120,15 @@ const useCandidateStore = defineStore('candidate', () => {
   // 隐私：intentions 含姓名/联系方式，不持久化，仅存内存
   persist: {
     pick: ['visitorId', 'favorites'],
+    // 水合后类型守卫：localStorage 被手工写入类型错误的合法 JSON 时
+    // （如 {"favorites":"abc"}），不校验会导致 .filter/.includes 抛错整站白屏
+    afterHydrate(ctx) {
+      const s = ctx.store as unknown as { favorites: unknown, visitorId: unknown }
+      if (!Array.isArray(s.favorites) || s.favorites.some(id => typeof id !== 'string'))
+        s.favorites = []
+      if (typeof s.visitorId !== 'string')
+        s.visitorId = ''
+    },
   },
 })
 
