@@ -11,7 +11,8 @@
     "Success": "提交成功",
     "404": "页面不存在",
     "Undefined": "岗位",
-    "Admin": "管理后台"
+    "Admin": "管理后台",
+    "Recruiter": "猎头工作台"
   },
   "tabbar": {
     "home": "首页",

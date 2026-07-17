@@ -108,7 +108,18 @@ export function createVitePlugins(mode: string) {
         // API 请求显式声明不走缓存（防御未来 workbox 默认策略变化）
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/job-h5-api\.zhongxiaomi06\.workers\.dev\//,
+            // 岗位列表允许离线展示，先读缓存再回源更新
+            urlPattern: /^https:\/\/job-h5-api\.zhongxiaomi06\.workers\.dev\/api\/jobs$/,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'job-h5-jobs',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 1, maxAgeSeconds: 7 * 86400 },
+            },
+          },
+          {
+            // 提交/管理接口必须实时，禁止缓存
+            urlPattern: /^https:\/\/job-h5-api\.zhongxiaomi06\.workers\.dev\/(api\/intentions|api\/admin)/,
             handler: 'NetworkOnly',
           },
         ],

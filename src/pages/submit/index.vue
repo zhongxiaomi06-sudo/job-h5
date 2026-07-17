@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { AxiosError } from 'axios'
 import { submitIntention } from '@/api/intention'
-import { getJob } from '@/data/jobs'
-import { useCandidateStore } from '@/stores'
+import { useCandidateStore, useJobsStore } from '@/stores'
 import { toast } from '@/utils/announce'
 
 const router = useRouter()
 const candidate = useCandidateStore()
+const jobsStore = useJobsStore()
 
 const name = ref('')
 const contact = ref('')
@@ -16,7 +15,7 @@ const submitting = ref(false)
 const submitted = ref(false)
 
 const favoriteJobs = computed(() =>
-  candidate.favorites.map(id => getJob(id)).filter(Boolean),
+  candidate.favorites.map(id => jobsStore.getJobById(id)).filter(Boolean),
 )
 
 // 手机号（11 位）或微信号（字母开头 6-20 位，可含数字/下划线/减号）
@@ -61,7 +60,7 @@ async function onSubmit() {
     router.replace('/submit/success')
   }
   catch (e) {
-    const err = e as AxiosError<{ error?: string }>
+    const err = e as import('axios').AxiosError<{ error?: string }>
     if (err.code === 'ECONNABORTED') {
       // 超时：请求可能已到达服务端（服务端 60 秒幂等窗口保护，重试不会重复入库）
       toast('网络较慢：若已提交请勿重复操作，重试是安全的')

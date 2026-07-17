@@ -11,7 +11,8 @@
     "Success": "Submitted",
     "404": "Not Found",
     "Undefined": "Jobs",
-    "Admin": "Admin"
+    "Admin": "Admin",
+    "Recruiter": "Recruiter"
   },
   "tabbar": {
     "home": "Home",

@@ -7,4 +7,12 @@ binding = "DB"
 database_name = "job-h5-db"
 database_id = "41d6ab8c-74a5-4904-a13e-e9b4a302d01d"
 
-# ADMIN_TOKEN 通过 `wrangler secret put ADMIN_TOKEN` 设置，不落代码
+# Workers AI binding：用于 JD/简历文档转 Markdown 与结构化抽取
+[ai]
+binding = "AI"
+
+# ADMIN_TOKEN / RECRUITER_TOKEN / LLM_API_URL / LLM_API_KEY 通过 wrangler secret 设置，不落代码
+# wrangler secret put ADMIN_TOKEN
+# wrangler secret put RECRUITER_TOKEN
+# wrangler secret put LLM_API_URL      # 可选：Workers AI 不可用时 fallback
+# wrangler secret put LLM_API_KEY      # 可选：Workers AI 不可用时 fallback

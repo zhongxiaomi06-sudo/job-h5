@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { rootRouteList } from '@/config/routes'
-import { getJob } from '@/data/jobs'
-import { useCandidateStore } from '@/stores'
+import { useCandidateStore, useJobsStore } from '@/stores'
 
 const active = ref(0)
 const route = useRoute()
 const candidate = useCandidateStore()
+const jobsStore = useJobsStore()
 
 const show = computed(() => {
   if (route.name && rootRouteList.includes(route.name)) {
@@ -16,7 +16,7 @@ const show = computed(() => {
 
 /** 角标只统计仍然存在的岗位 */
 const validFavoritesCount = computed(() =>
-  candidate.favorites.filter(id => getJob(id)).length,
+  candidate.favorites.filter(id => jobsStore.getJobById(id)).length,
 )
 </script>
 

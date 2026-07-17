@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import type { IntentionRecord, LogRecord } from '@/api/intention'
 import type { AxiosError } from 'axios'
-import { showToast } from 'vant'
+import { showDialog, showToast } from 'vant'
+import type { Job, JobInput } from '@/api/job'
+import { createJob, deleteJob, fetchAdminJobs, updateJob } from '@/api/job'
 import { fetchIntentions, fetchStats } from '@/api/intention'
+
+const router = useRouter()
 
 // token 仅存 sessionStorage：关闭标签页即失效
 const token = ref(sessionStorage.getItem('admin_token') || '')
@@ -71,6 +75,31 @@ function handleLoadError(e: unknown) {
 const listLoading = ref(false)
 const finished = ref(false)
 
+// ===== 岗位管理（常量提前声明，避免 onLogout 静态引用报错）=====
+const jobsList = ref<Job[]>([])
+const jobLoading = ref(false)
+const jobDialogVisible = ref(false)
+const isEdit = ref(false)
+const editingId = ref('')
+
+const emptyJobForm: JobInput = {
+  title: '',
+  dept: '',
+  location: '',
+  salary: '',
+  tags: [],
+  jd: '',
+  requirements: '',
+  biz: '',
+  team: '',
+  company: '',
+  status: 'open',
+  source: 'manual',
+  raw_text: '',
+  parse_status: 'edited',
+}
+const jobForm = ref<JobInput>({ ...emptyJobForm })
+
 /** 分页加载（van-list 滚动触发；:immediate-check=false，首页由 loadData 显式触发） */
 async function loadMore() {
   try {
@@ -90,6 +119,7 @@ async function loadMore() {
 
 async function loadData() {
   try {
+    await loadAdminJobs()
     const statsRes = await fetchStats(token.value)
     stats.value = { total: statsRes.total, last24h: statsRes.last24h }
     logs.value = statsRes.logs
@@ -115,6 +145,7 @@ function onLogout() {
   authed.value = false
   list.value = []
   logs.value = []
+  jobsList.value = []
 }
 
 async function onLogin() {
@@ -133,6 +164,106 @@ function onRefresh() {
 
 if (token.value)
   loadData()
+
+// ===== 岗位管理函数 =====
+async function loadAdminJobs() {
+  jobLoading.value = true
+  try {
+    const res = await fetchAdminJobs(token.value)
+    if (res.ok)
+      jobsList.value = res.list || []
+  }
+  catch (e) {
+    handleLoadError(e)
+  }
+  finally {
+    jobLoading.value = false
+  }
+}
+
+function openCreateJob() {
+  isEdit.value = false
+  editingId.value = ''
+  jobForm.value = { ...emptyJobForm }
+  jobDialogVisible.value = true
+}
+
+function openEditJob(job: Job) {
+  isEdit.value = true
+  editingId.value = job.id
+  jobForm.value = {
+    title: job.title,
+    dept: job.dept,
+    location: job.location,
+    salary: job.salary,
+    tags: [...job.tags],
+    jd: job.jd,
+    requirements: job.requirements,
+    biz: job.biz,
+    team: job.team,
+    company: job.company,
+    status: job.status,
+    source: job.source,
+    raw_text: job.raw_text,
+    parse_status: job.parse_status,
+  }
+  jobDialogVisible.value = true
+}
+
+async function onSaveJob() {
+  const payload = {
+    ...jobForm.value,
+    title: jobForm.value.title.trim(),
+    dept: jobForm.value.dept.trim(),
+  }
+  if (!payload.title || !payload.dept) {
+    showToast('岗位名称和部门不能为空')
+    return
+  }
+  try {
+    if (isEdit.value) {
+      await updateJob(token.value, editingId.value, payload)
+      showToast('已更新')
+    }
+    else {
+      await createJob(token.value, payload)
+      showToast('已创建')
+    }
+    jobDialogVisible.value = false
+    await loadAdminJobs()
+  }
+  catch (e) {
+    handleLoadError(e)
+  }
+}
+
+async function onToggleJobStatus(job: Job) {
+  const next = job.status === 'open' ? 'paused' : 'open'
+  try {
+    await updateJob(token.value, job.id, { ...job, status: next })
+    showToast(next === 'open' ? '已上架' : '已下架')
+    await loadAdminJobs()
+  }
+  catch (e) {
+    handleLoadError(e)
+  }
+}
+
+async function onDeleteJob(job: Job) {
+  try {
+    await showDialog({
+      title: '确认删除',
+      message: `删除后不可恢复：${job.title}`,
+      showCancelButton: true,
+    })
+    await deleteJob(token.value, job.id)
+    showToast('已删除')
+    await loadAdminJobs()
+  }
+  catch {
+    // 取消或异常不处理
+  }
+}
 </script>
 
 <template>
@@ -224,8 +355,72 @@ if (token.value)
           />
         </van-cell-group>
       </van-tab>
+
+      <van-tab title="岗位管理">
+        <div class="job-manage-header">
+          <van-button type="primary" size="small" icon="plus" @click="openCreateJob">
+            新建岗位
+          </van-button>
+          <van-button size="small" icon="friends-o" @click="router.push('/recruiter')">
+            猎头入口
+          </van-button>
+          <van-button size="small" icon="replay" :loading="jobLoading" @click="loadAdminJobs">
+            刷新
+          </van-button>
+        </div>
+
+        <van-empty v-if="!jobsList.length && !jobLoading" description="还没有岗位" />
+
+        <van-cell-group v-for="job in jobsList" :key="job.id" inset class="job-card">
+          <van-cell
+            :title="job.title"
+            :label="`${job.dept} · ${job.location}`"
+            :value="job.salary"
+          >
+            <template #right-icon>
+              <van-tag :type="job.status === 'open' ? 'success' : 'warning'">
+                {{ job.status === 'open' ? '招聘中' : '已下架' }}
+              </van-tag>
+            </template>
+          </van-cell>
+          <div class="job-actions">
+            <van-button size="small" plain type="primary" @click="openEditJob(job)">
+              编辑
+            </van-button>
+            <van-button
+              size="small"
+              plain
+              :type="job.status === 'open' ? 'warning' : 'success'"
+              @click="onToggleJobStatus(job)"
+            >
+              {{ job.status === 'open' ? '下架' : '上架' }}
+            </van-button>
+            <van-button size="small" plain type="danger" @click="onDeleteJob(job)">
+              删除
+            </van-button>
+          </div>
+        </van-cell-group>
+      </van-tab>
     </van-tabs>
   </template>
+
+  <!-- 岗位表单弹窗 -->
+  <van-dialog
+    v-model:show="jobDialogVisible"
+    :title="isEdit ? '编辑岗位' : '新建岗位'"
+    show-cancel-button
+    :show-confirm-button="false"
+  >
+    <div class="job-form">
+      <JobForm v-model="jobForm" @submit="onSaveJob">
+        <div class="form-actions">
+          <van-button type="primary" block native-type="submit">
+            {{ isEdit ? '保存' : '创建' }}
+          </van-button>
+        </div>
+      </JobForm>
+    </div>
+  </van-dialog>
 </template>
 
 <style scoped>
@@ -259,6 +454,33 @@ if (token.value)
 
 .log-group {
   margin-top: 10px;
+}
+
+.job-manage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+}
+
+.job-card {
+  margin-top: 10px;
+}
+
+.job-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px 12px;
+}
+
+.job-form {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px 4px;
+}
+
+.form-actions {
+  margin: 16px;
 }
 </style>
 

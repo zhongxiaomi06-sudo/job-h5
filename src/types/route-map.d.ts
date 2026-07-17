@@ -66,6 +66,13 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
+    'Recruiter': RouteRecordInfo<
+      'Recruiter',
+      '/recruiter',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     'Submit': RouteRecordInfo<
       'Submit',
       '/submit',
@@ -132,6 +139,14 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | 'id'
+    }
+    'src/pages/recruiter/index.vue': {
+      routes:
+        | 'Recruiter'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/submit/index.vue': {
       routes:

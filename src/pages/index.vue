@@ -1,33 +1,40 @@
 <script setup lang="ts">
-import { departments, jobs } from '@/data/jobs'
-import { useCandidateStore } from '@/stores'
+import { useCandidateStore, useJobsStore } from '@/stores'
 import { toast } from '@/utils/announce'
 
 const router = useRouter()
 const candidate = useCandidateStore()
+const jobsStore = useJobsStore()
 
 const dept = ref('全部')
+const keyword = ref('')
 const refreshing = ref(false)
 
-// 微信 iOS 下拉会触发系统横幅，与下拉刷新手势冲突；且数据为本地静态，刷新仅演示交互，微信内禁用
+// 微信 iOS 下拉会触发系统横幅，与下拉刷新手势冲突；数据来自接口，微信内仍禁用原生刷新
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent)
 
 const deptOptions = computed(() => [
   { text: '全部部门', value: '全部' },
-  ...departments.map(d => ({ text: d, value: d })),
+  ...jobsStore.departments.map(d => ({ text: d, value: d })),
 ])
 
 const list = computed(() => {
-  // 只展示在招岗位，过滤已暂停/下架
-  const open = jobs.filter(j => j.status === 'open')
-  return dept.value === '全部' ? open : open.filter(j => j.dept === dept.value)
+  const open = jobsStore.openJobs
+  const byDept = dept.value === '全部' ? open : open.filter(j => j.dept === dept.value)
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw)
+    return byDept
+  return byDept.filter(j =>
+    j.title.toLowerCase().includes(kw)
+    || j.dept.toLowerCase().includes(kw)
+    || j.location.toLowerCase().includes(kw)
+    || j.tags.some(tag => tag.toLowerCase().includes(kw)),
+  )
 })
 
-function onRefresh() {
-  // Mock：本地数据无需请求，仅演示下拉刷新交互
-  setTimeout(() => {
-    refreshing.value = false
-  }, 500)
+async function onRefresh() {
+  await jobsStore.refresh()
+  refreshing.value = false
 }
 
 function goDetail(id: string) {
@@ -41,12 +48,20 @@ function onToggleIntention(id: string) {
 </script>
 
 <template>
+  <van-search
+    v-model="keyword"
+    placeholder="搜索岗位名称 / 部门 / 地点 / 标签"
+    shape="round"
+    clearable
+    clear-icon="clear"
+  />
   <van-dropdown-menu active-color="#1989fa">
     <van-dropdown-item v-model="dept" :options="deptOptions" />
   </van-dropdown-menu>
 
   <van-pull-refresh v-model="refreshing" :disabled="isWeChat" @refresh="onRefresh">
-    <div class="job-list">
+    <van-skeleton v-if="jobsStore.loading && !jobsStore.loaded" title :row="3" class="job-skeleton" />
+    <div v-else-if="list.length" class="job-list">
       <van-card
         v-for="job in list"
         :key="job.id"
@@ -92,12 +107,16 @@ function onToggleIntention(id: string) {
         </template>
       </van-card>
     </div>
-  </van-pull-refresh>
 
-  <van-empty v-if="!list.length" description="暂无在招岗位" />
+    <van-empty v-else description="暂无在招岗位" />
+  </van-pull-refresh>
 </template>
 
 <style scoped>
+.job-skeleton {
+  margin-top: 12px;
+}
+
 .job-list {
   display: flex;
   flex-direction: column;

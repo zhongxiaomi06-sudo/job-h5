@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { jobs } from '@/data/jobs'
-import { useCandidateStore } from '@/stores'
+import { useCandidateStore, useJobsStore } from '@/stores'
 
 const { t } = useI18n()
 
-// 启动时清掉意向单里已失效的岗位 id（当前岗位为静态数据；
-// 改接口异步加载后必须在数据就绪后再调用，且接口异常返回空数组时跳过——否则会误清用户意向单）
 const candidateStore = useCandidateStore()
-candidateStore.pruneFavorites(jobs.map(j => j.id))
+const jobsStore = useJobsStore()
+
+// 启动时异步加载岗位数据，就绪后清理已失效的收藏 id；
+// 接口异常返回空数组时跳过清理，避免误清用户意向单。
+onMounted(async () => {
+  await jobsStore.fetch()
+  if (jobsStore.list.length)
+    candidateStore.pruneFavorites(jobsStore.list.map(j => j.id))
+})
 
 useHead({
   title: () => t('app.name'),

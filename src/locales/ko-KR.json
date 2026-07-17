@@ -11,7 +11,8 @@
     "Success": "제출 완료",
     "404": "페이지 없음",
     "Undefined": "채용",
-    "Admin": "관리"
+    "Admin": "관리",
+    "Recruiter": "헤드헌터"
   },
   "tabbar": {
     "home": "홈",

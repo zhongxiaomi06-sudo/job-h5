@@ -1,35 +1,36 @@
 <script setup lang="ts">
+import DOMPurify from 'dompurify'
 import MarkdownIt from 'markdown-it'
-import { getJob } from '@/data/jobs'
-import { useCandidateStore } from '@/stores'
+import { useCandidateStore, useJobsStore } from '@/stores'
 import { toast } from '@/utils/announce'
 
 const route = useRoute()
 const router = useRouter()
 const candidate = useCandidateStore()
+const jobsStore = useJobsStore()
+
 // 安全红线：禁止开启 html:true、禁止引入未审计的 markdown-it 插件——
-// JD 将来改为后台录入后即为不可信输入，v-html 渲染依赖默认配置的 HTML 转义。
-// 接入后台录入时应在 render() 后再串一道 DOMPurify.sanitize 做纵深防御。
+// JD 改为后台录入后即为不可信输入，v-html 渲染依赖默认配置的 HTML 转义。
+// 接入后台录入后已串接 DOMPurify.sanitize 做纵深防御。
 const md = new MarkdownIt({ breaks: true })
 
 // 响应式取参：防止未来同组件参数跳转（如 /job/a → /job/b）时拿到旧 id
 const jobId = computed(() => String((route.params as Record<string, string>).id || ''))
-const job = computed(() => getJob(jobId.value))
+const job = computed(() => jobsStore.getJobById(jobId.value))
 
-// 岗位不存在跳 404：watch 而非一次性判断，覆盖同组件参数跳转到无效 id 的场景。
-// 迁移警告：岗位改异步加载后必须加 loaded 守卫（loaded && !job 才跳），否则深链/刷新在 loading 期间必误跳 404
+// 岗位不存在跳 404：必须等接口加载完成后再判断，否则深链/刷新在 loading 期间必误跳 404
 watch(job, (j) => {
-  if (!j)
+  if (jobsStore.loaded && !j)
     router.replace('/404')
 }, { immediate: true })
 
 /** 角标只统计仍然存在的岗位（避免下架岗位残留导致角标与列表不符） */
 const validFavoritesCount = computed(() =>
-  candidate.favorites.filter(id => getJob(id)).length,
+  candidate.favorites.filter(id => jobsStore.getJobById(id)).length,
 )
 
 function render(text: string): string {
-  return md.render(text)
+  return DOMPurify.sanitize(md.render(text))
 }
 
 /** 加入意向单（类比电商加入购物车）；已加入则点击跳转意向单页 */

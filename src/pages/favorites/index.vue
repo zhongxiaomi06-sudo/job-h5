@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { getJob } from '@/data/jobs'
-import { useCandidateStore } from '@/stores'
+import { useCandidateStore, useJobsStore } from '@/stores'
 import { toast } from '@/utils/announce'
 
 const candidate = useCandidateStore()
+const jobsStore = useJobsStore()
 
 const favoriteJobs = computed(() =>
-  candidate.favorites.map(id => getJob(id)).filter(Boolean),
+  candidate.favorites.map(id => jobsStore.getJobById(id)).filter(Boolean),
 )
 
 /** 滑动删除的可见替代路径（WCAG 2.5.1）：屏幕阅读器/键盘/运动障碍用户无法依赖滑动手势 */
