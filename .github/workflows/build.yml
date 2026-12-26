@@ -1,0 +1,40 @@
+name: Build
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+        env:
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: '1'
+      - run: pnpm build:pro
+      - name: Check production output
+        run: |
+          test -s dist/index.html
+          find dist/assets -type f -name '*.js' -size +0c | grep .
+          zip -qr job-h5-dist.zip dist
+          unzip -tq job-h5-dist.zip
+          sha256sum job-h5-dist.zip >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: job-h5-dist
+          path: job-h5-dist.zip
+          if-no-files-found: error
+          retention-days: 7
