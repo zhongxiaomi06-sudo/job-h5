@@ -33,10 +33,12 @@ interface Ai {
 /** 岗位来源 */
 type JobSource = 'manual' | 'ai_text' | 'doc_pdf' | 'doc_docx' | 'doc_txt'
 
-function rowToJob(row: Record<string, unknown>) {
+function rowToPublicJob(row: Record<string, unknown>) {
   let tags: string[] = []
   try {
-    tags = JSON.parse(String(row.tags_json || '[]'))
+    const parsed: unknown = JSON.parse(String(row.tags_json || '[]'))
+    if (Array.isArray(parsed))
+      tags = parsed.filter((tag): tag is string => typeof tag === 'string')
   }
   catch {
     tags = []
@@ -54,6 +56,12 @@ function rowToJob(row: Record<string, unknown>) {
     team: String(row.team || ''),
     company: String(row.company || ''),
     status: String(row.status || 'paused') as 'open' | 'paused',
+  }
+}
+
+function rowToJob(row: Record<string, unknown>) {
+  return {
+    ...rowToPublicJob(row),
     created_by: String(row.created_by || 'admin'),
     source: String(row.source || 'manual') as JobSource,
     raw_text: String(row.raw_text || ''),
@@ -449,9 +457,10 @@ export default {
     // 岗位列表（候选端公开，仅返回 open）
     if (url.pathname === '/api/jobs' && request.method === 'GET') {
       const { results } = await env.DB.prepare(
-        'SELECT * FROM jobs WHERE status = ? ORDER BY sort_order DESC, created_at DESC',
+        `SELECT id, title, dept, location, salary, tags_json, jd, requirements, biz, team, company, status
+         FROM jobs WHERE status = ? ORDER BY sort_order DESC, created_at DESC`,
       ).bind('open').all()
-      const list = (results || []).map(rowToJob)
+      const list = (results || []).map(rowToPublicJob)
       return json({ ok: true, list }, 200, origin)
     }
 
